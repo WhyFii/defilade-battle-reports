@@ -278,3 +278,29 @@ fn parallel<T: Sync, R: Send>(list: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> 
     });
     out.into_inner().unwrap()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The page lists the online examples from this file without fetching them, so it has to say
+    /// what the zips say. `UPDATE_EXAMPLES=1 cargo test` writes it anew after they change.
+    #[test]
+    fn examples_json_matches_the_zips() {
+        let online = Path::new(env!("CARGO_MANIFEST_DIR")).join("online");
+        let library = Library::open(&[online.join("examples")], None);
+        assert_eq!(library.problems, Vec::<String>::new());
+        let read = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
+        let found = read(&serde_json::to_string(&library.items()).unwrap()); // read back, so numbers round alike
+        let file = online.join("examples.json");
+        if std::env::var_os("UPDATE_EXAMPLES").is_some() {
+            std::fs::write(&file, found.to_string()).unwrap();
+        }
+        let listed = read(&std::fs::read_to_string(&file).unwrap());
+        assert!(listed == found, "examples.json is out of date");
+        for b in found.as_array().unwrap() {
+            let id = b["id"].as_str().unwrap();
+            assert!(online.join(format!("examples/{id}.zip")).exists(), "{id} is not in a zip of its own name");
+        }
+    }
+}

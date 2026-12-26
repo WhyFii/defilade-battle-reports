@@ -17,6 +17,10 @@
     <select id="language" aria-label="Language"><option value="id">Indonesia</option><option value="en">English</option></select></div>
     <h1>Defilade battle reports</h1>
     <p id="count"></p>
+    <div class="row" id="start">
+      <label class="button main"><span>Open a report</span><input id="file" type="file" accept=".zip,application/zip,application/x-zip-compressed" multiple hidden></label>
+      <button id="helpopen" type="button">How to use</button>
+    </div>
     <div class="row">
       <input id="search" type="search" placeholder="Map, faction or date" aria-label="Search battles">
       <select id="result" aria-label="Result">
@@ -25,7 +29,6 @@
       </select>
     </div>
     <div class="row">
-      <label class="button">Add zip<input id="file" type="file" accept=".zip,application/zip,application/x-zip-compressed" multiple hidden></label>
       <button id="rescan" type="button">Rescan folder</button>
       <button id="forget" type="button" hidden>Remove all</button>
       <button id="aboutopen" type="button">About</button>
@@ -41,7 +44,8 @@
     <canvas id="map" aria-label="Battle map"></canvas>
     <fieldset id="layers"><legend>Show</legend></fieldset>
     <p id="hint" hidden>Drag to move, right-drag to turn and tilt</p>
-    <div id="zoom"><button type="button" id="deep" aria-pressed="false">3D</button><button type="button" data-z="1.5" aria-label="Zoom in">+</button><button type="button" data-z="0.667" aria-label="Zoom out">−</button><button type="button" data-z="0" aria-label="Fit the whole map">Fit</button></div>
+    <div id="zoom"><button type="button" id="deep" aria-pressed="false">3D</button><button type="button" data-z="1.5" aria-label="Zoom in">+</button><button type="button" data-z="0.667" aria-label="Zoom out">−</button><button type="button" data-z="0" aria-label="Fit the whole map">All</button></div>
+    <button type="button" id="bigplay" hidden><span aria-hidden="true">▶</span> <span>Play</span></button>
     <p id="notice" role="status"></p>
   </section>
   <section id="transport">
@@ -51,6 +55,7 @@
     <button id="record" type="button">Record video</button>
     <div id="metrics" role="group" aria-label="Chart"></div>
   </section>
+  <p id="coach" hidden><span>Slide along the chart below to jump in time. Pick a unit on the map to follow it.</span> <button type="button" id="coached">Got it</button></p>
   <section id="replay" hidden>
     <span>In the game's replay: <output id="replayclock"></output></span>
     <button id="clip" type="button">Make a clip from here</button>
@@ -64,6 +69,18 @@
   <nav id="tabs"></nav>
   <div id="panel"></div>
 </aside>
+<dialog id="help" aria-labelledby="helptitle">
+  <div id="helptop"><img src="yapplay.webp" width="720" height="264" alt="The Yapplay!"><button type="button" id="helplanguage"></button></div>
+  <h2 id="helptitle">Watch your Defilade battles again</h2>
+  <p id="helpfree" hidden>Free, nothing to install and no account needed.</p>
+  <div id="helpdo"><button type="button" class="main" id="helpwatch" hidden><span aria-hidden="true">▶</span> <span>Watch an example</span></button><label class="button" for="file" id="helpfile" tabindex="0" role="button">Open my report</label></div>
+  <h3>Where is my report?</h3>
+  <ol><li>On the PC you play on, open the folder “Defilade reports” on the desktop.</li><li>Pick a file named “Defilade report” with the date you played. It ends in .zip and does not need unzipping.</li><li id="helpphone" hidden>On a phone, send that file to the phone first, through WhatsApp, Discord or Google Drive.</li></ol>
+  <h3>While watching</h3>
+  <ul><li>Press Play. The battle runs 10 times faster than it was; change that under Speed.</li><li>Slide along the chart below the map to jump in time.</li><li>Pick a unit on the map to follow it, or press 3D to see it from the side.</li></ul>
+  <div id="helpkeep" hidden><h3>Easy to find next time</h3><p id="helphow"></p><button type="button" id="install" hidden>Put it on this device</button></div>
+  <div class="row"><button type="button" id="helpclose">Close</button></div>
+</dialog>
 <dialog id="about" aria-labelledby="abouttitle">
   <img src="yapplay.webp" width="720" height="264" alt="The Yapplay!">
   <h2 id="abouttitle">About this site</h2>

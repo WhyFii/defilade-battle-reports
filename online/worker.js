@@ -1,7 +1,7 @@
 "use strict";
 /* Runs the Rust reader (src/online.rs) away from the page, so that reading never freezes it.
    Reports are kept in this browser's own storage and are sent nowhere. */
-let rust = null, files = null, starting = null, examples = null;
+let rust = null, files = null, starting = null;
 const module = (async () => {
   const r = await fetch("viewer.wasm");
   if (!r.ok) throw new Error(`viewer.wasm ${r.status}`);
@@ -32,44 +32,73 @@ const store = (() => {
 })();
 
 /* ---------- the Rust side ---------- */
-function give(bytes) { const at = rust.reserve(bytes.length); new Uint8Array(rust.memory.buffer, at, bytes.length).set(bytes); }
-const answer = () => new Uint8Array(rust.memory.buffer, rust.answer(), rust.answer_len()).slice();
+const load = async () => (await WebAssembly.instantiate(await module, {})).exports;
+function give(bytes, r = rust) { const at = r.reserve(bytes.length); new Uint8Array(r.memory.buffer, at, bytes.length).set(bytes); }
+const answer = (r = rust) => new Uint8Array(r.memory.buffer, r.answer(), r.answer_len()).slice();
 const text = (s) => new TextEncoder().encode(s);
-function check(ok) { if (!ok) throw new Error(new TextDecoder().decode(answer())); return answer(); }
-async function addZip(name, blob) {
+function check(ok, r = rust) { if (!ok) throw new Error(new TextDecoder().decode(answer(r))); return answer(r); }
+async function addZip(name, blob, r = rust) {
   const zip = new Uint8Array(await blob.arrayBuffer()), n = text(name), both = new Uint8Array(n.length + zip.length);
   both.set(n); both.set(zip, n.length);
-  give(both); check(rust.add(n.length));
+  give(both, r); check(r.add(n.length), r);
 }
 async function start() {
-  rust = (await WebAssembly.instantiate(await module, {})).exports;
+  rust = await load();
   if (!files) try { files = await store.all(); } catch { files = new Map(); } // private windows may have no storage
-  if (examples) await addZip("examples.zip", examples);
   for (const [name, blob] of files) try { await addZip(name, blob); } catch (e) { console.warn(name, e); }
 }
 const ready = () => starting ||= start().catch((e) => { starting = null; throw e; });
 
+/* ---------- battles to look at before adding any ---------- */
+/* examples.json lists them; each has a zip of its own, fetched when it is opened. The open one gets a reader
+   to itself, thrown away with the next, as a phone has little memory to spare. */
+let examples = [], shown = { id: "", rust: null };
+const MOVED = { example_1: "example_2026-12-26_08-38-25_1", example_2: "example_2026-12-25_22-52-29_5", example_3: "example_2026-12-25_22-52-29_3" }; // links from before
+async function example(id) {
+  id = MOVED[id] || id;
+  if (shown.id === id) return shown;
+  shown = { id: "", rust: null };
+  const r = await fetch(`examples/${encodeURIComponent(id)}.zip`).catch(() => null);
+  if (r?.status === 404) throw new Error("no such battle");
+  if (!r?.ok) throw new Error("This example is not on this device yet. Check your internet connection and try again.");
+  const own = await load();
+  await addZip(id, await r.blob(), own);
+  check(own.list(), own);
+  return shown = { id, rust: own };
+}
+/** Asks the reader that has the battle. */
+async function about(id, what) {
+  const from = id.startsWith("example_") ? await example(id) : { id, rust };
+  give(text(from.id), from.rust);
+  return check(from.rust[what](), from.rust);
+}
+function listing() {
+  const all = JSON.parse(new TextDecoder().decode(check(rust.list())));
+  all.battles.push(...examples);
+  return text(JSON.stringify(all));
+}
+
 const work = {
-  library: () => check(rust.list()),
-  battle: (id) => { give(text(id)); return check(rust.battle()); },
-  frames: (id) => { give(text(id)); return check(rust.frames()); },
-  /** Battles to look at before adding any. Asked for last, so that a slow download holds nothing up. */
+  library: listing,
+  battle: (id) => about(id, "battle"),
+  frames: (id) => about(id, "frames"),
+  /** Asked for last, so that a slow connection holds nothing up. */
   async examples() {
-    if (!examples) { const r = await fetch("examples.zip"); if (r.ok) await addZip("examples.zip", examples = await r.blob()); }
-    return check(rust.list());
+    if (!examples.length) { const r = await fetch("examples.json"); if (r.ok) examples = await r.json(); }
+    return listing();
   },
   async upload(name, blob) {
-    if (files.has(name) && files.get(name).size === blob.size) return check(rust.list());
+    if (files.has(name) && files.get(name).size === blob.size) return listing();
     const again = files.has(name);
     await addZip(name, blob);
     files.set(name, blob);
     let kept = true;
     try { await store.keep(name, blob); } catch { kept = false; }
     if (again) { await start(); } // the older report of that name goes
-    const list = check(rust.list());
+    const list = listing();
     return kept ? list : { list, warning: "full" };
   },
-  async forget() { await store.clear().catch(() => {}); files = new Map(); await start(); return check(rust.list()); },
+  async forget() { await store.clear().catch(() => {}); files = new Map(); await start(); return listing(); },
 };
 // One at a time: the Rust side has a single place for answers.
 let line = Promise.resolve();
@@ -80,7 +109,7 @@ onmessage = ({ data: { n, what, args } }) => {
       const done = await work[what](...args), body = done.list || done;
       postMessage({ n, body, warning: done.warning }, [body.buffer]);
     } catch (e) {
-      if (e instanceof WebAssembly.RuntimeError || e instanceof RangeError) { starting = null; e = new Error("This report is too large or damaged to open here."); }
+      if (e instanceof WebAssembly.RuntimeError || e instanceof RangeError) { starting = null; shown = { id: "", rust: null }; e = new Error("This report is too large or damaged to open here."); }
       postMessage({ n, error: e.message });
     }
   });

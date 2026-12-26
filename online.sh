@@ -6,7 +6,7 @@ out=dist/online
 cargo rustc --release --locked --lib --crate-type cdylib --target wasm32-unknown-unknown
 rm -rf "$out"
 mkdir -p "$out"
-cp web/* online/* "$out/"
+cp -r web/* online/* "$out/"
 rm "$out/head.html"
 cp target/wasm32-unknown-unknown/release/defilade_viewer.wasm "$out/viewer.wasm"
 sed -i -e '/<!-- online head -->/{

@@ -79,29 +79,28 @@ const resultText = { won: T("Won"), lost: T("Lost"), none: T("No result") };
 const isExample = (b) => b.id.startsWith("example_");
 function showLibrary(data) {
   library = [...data.battles.filter((b) => !isExample(b)), ...data.battles.filter(isExample)];
-  const real = library.filter((b) => !b.watched && !isExample(b)), reports = data.reports - library.some(isExample), won = real.filter((b) => resultOf(b) === "won").length, lost = real.filter((b) => resultOf(b) === "lost").length;
+  const real = library.filter((b) => !b.watched && !isExample(b)), reports = data.reports, won = real.filter((b) => resultOf(b) === "won").length, lost = real.filter((b) => resultOf(b) === "lost").length;
   $("count").textContent = T("{0} battles in {1} reports: {2} won, {3} lost", real.length, reports, won, lost);
   if (online) $("forget").hidden = !reports;
-  if (!reports && online) $("count").textContent = T("Try an example below, or tap “Add zip” and pick your own report. The game saves them on your PC, in the folder “Defilade reports” on the desktop; if you are on a phone, send one here first.");
+  if (!reports && online) $("count").textContent = T("Pick a battle below to watch it, or open your own report.");
   else if (!real.length) $("count").textContent = T("No battles yet. Defilade saves report zips to a folder named “Defilade reports” on your desktop. Add one here, or drop it on the page.");
   if (data.problems.length) notice(T("{0} files could not be read. First: {1}", data.problems.length, data.problems[0]));
+  $("helpwatch").disabled = !library.length;
   listBattles();
 }
 
 function listBattles() {
   const words = $("search").value.toLowerCase().split(/\s+/).filter(Boolean), want = $("result").value;
   const out = [];
-  let day = "";
+  let day = "", examples = false;
   for (const b of library) {
     const h = b.head, names = h.sides.map((s) => s.name);
     const text = [h.started, h.style, nice(h.style), h.mode, b.kind, tellKind(b.kind), ...names, ...names.map(nice), ...h.sides.flatMap((s) => [s.general, ...s.players])].join(" ").toLowerCase();
     const fits = want === "watched" ? b.watched : !b.watched && (!want || (want === "replay" ? b.has_replay : resultOf(b) === want));
     if (!fits || !words.every((w) => text.includes(w))) continue;
     const [date, clock] = h.started.split(" ");
-    if (isExample(b)) {
-      if (day !== "examples") out.push(el("h3", { textContent: T("Examples") }));
-      day = "examples";
-    } else if (date !== day) {
+    if (isExample(b) && !examples) { examples = true; day = ""; out.push(el("h2", { textContent: T("Examples") })); }
+    if (date !== day) {
       day = date;
       out.push(el("h3", { textContent: new Date(date + "T12:00").toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "long" }) }));
     }
@@ -153,6 +152,9 @@ function decode(buf) {
 }
 
 let opening = 0;
+let fresh = false; // opened and not touched yet, so the big Play button shows
+const remembers = (key) => { try { return localStorage.getItem(key) !== null; } catch { return false; } };
+const remember = (key) => { try { localStorage.setItem(key, "1"); } catch { /* asked again next time */ } };
 async function openBattle(id, at) {
   const ticket = ++opening;
   setPlaying(false); stopVideo();
@@ -168,8 +170,9 @@ async function openBattle(id, at) {
   }
   notice(B.duration ? "" : T("This match ended before the battle began, so there is nothing to replay."));
   picked = 0; hover = null; nextIndex.frame = -1;
-  now = Math.min(at || 0, B.duration);
+  now = Math.min(at || 0, B.duration); fresh = B.duration > 0;
   B.tracks = drawTracks();
+  if (metric === "tickets" && !B.series.ticket_m.length) setMetric("men"); // rather than an empty chart
   B.shots = Shots.find(B); Shots.clear();
   loadPicture();
   if (tab === "ai" && !B.minds.length) tab = "events";
@@ -197,6 +200,8 @@ function seek(t) {
 function setPlaying(on) {
   if (on && B && now >= B.duration) now = 0;
   playing = on && !!B;
+  if (playing) { fresh = false; if (!remembers("coached")) $("coach").hidden = false; }
+  dirty = true;
   $("play").textContent = T(playing ? "Pause" : "Play");
 }
 
@@ -211,7 +216,7 @@ const LAYERS = [
   ["plan", "AI orders", true, () => B.minds.length], ["guess", "Where the AI thinks you are", false, () => B.minds.length],
 ];
 const on = Object.fromEntries(LAYERS.map((l) => [l[0], l[2]]));
-let folded = narrow.matches;
+let folded = true;
 function buildLayers() {
   const pick = el("select", { onchange: () => setSymbols(pick.value) }, el("option", { value: "nato", textContent: "NATO" }), el("option", { value: "russian", textContent: T("Russian") }));
   pick.value = symbols;
@@ -609,6 +614,7 @@ function endTouch(e) {
 }
 map.onpointerdown = (e) => {
   if (!B) return;
+  fresh = false; dirty = true;
   map.setPointerCapture(e.pointerId);
   if (e.pointerType === "touch") {
     fingers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -652,10 +658,13 @@ $("zoom").onclick = (e) => { const z = e.target.dataset.z; if (B && z !== undefi
 const METRICS = { tickets: "Tickets", men: "Soldiers", hulls: "Vehicles", dead: "Deaths", supply: "Supply", manpower: "Manpower" };
 let metric = "tickets";
 const seriesNow = () => metric === "tickets" ? [B.series.ticket_m, B.series.tickets] : [B.series.m, B.series[metric]];
+function setMetric(key) {
+  metric = key; dirty = true;
+  Object.keys(METRICS).forEach((k, i) => $("metrics").children[i].setAttribute("aria-pressed", k === key));
+}
 $("metrics").append(...Object.entries(METRICS).map(([key, text]) => {
   const b = el("button", { type: "button", textContent: T(text), onclick: () => {
-    metric = key; dirty = true;
-    for (const o of $("metrics").children) o.setAttribute("aria-pressed", o === b);
+    setMetric(key);
   } });
   b.setAttribute("aria-pressed", key === metric);
   return b;
@@ -671,6 +680,7 @@ function drawTimeline() {
 
   const rows = head.points.length, rh = rows ? Math.min(11, 74 / rows) : 0;
   let y = 4;
+  tc.font = `${Math.min(12, rh + 2)}px ${FONT}`;
   head.points.forEach(([name], p) => {
     text(name, PAD.l - 8, y + rh / 2, "right");
     tc.fillStyle = "#e4e1d2"; tc.fillRect(PAD.l, y + 1, w - PAD.l - PAD.r, rh - 2);
@@ -681,6 +691,7 @@ function drawTimeline() {
     }
     y += rh;
   });
+  tc.font = `12px ${FONT}`;
 
   const top = y + 12, bottom = h - 20, [ms, lists] = seriesNow();
   let max = 1;
@@ -689,7 +700,7 @@ function drawTimeline() {
   const ceil = Math.ceil(max / step) * step, Y = (v) => bottom - v / ceil * (bottom - top);
   tc.lineWidth = 1; tc.strokeStyle = "#dcd9ca";
   for (let v = 0; v <= ceil; v += step) { tc.beginPath(); tc.moveTo(PAD.l, Y(v)); tc.lineTo(w - PAD.r, Y(v)); tc.stroke(); text(v.toLocaleString(LOCALE), PAD.l - 8, Y(v), "right"); }
-  const every = [60, 300, 600, 900, 1800, 3600].find((k) => len / k <= 10) || 7200;
+  const every = [60, 300, 600, 900, 1800, 3600].find((k) => len / k <= Math.min(10, (w - PAD.l - PAD.r) / 48)) || 7200;
   for (let m = 0; m < len; m += every) text(time(m), X(m), h - 8, m ? "center" : "left");
   if (!ms.length) text(T("The report has no tickets for this battle."), PAD.l + 8, (top + bottom) / 2);
 
@@ -1047,6 +1058,7 @@ function frame(t) {
   if (dirty && B) {
     dirty = false;
     drawMap(); drawTimeline(); drawScore(); drawPanel();
+    $("bigplay").hidden = !fresh;
     $("clock").textContent = `${time(now)} / ${time(B.duration)}`;
     if (B.replay) $("replayclock").textContent = `${time(replayClock(now))} / ${time(B.replay.length)}`;
     line.setAttribute("aria-valuemin", 0); line.setAttribute("aria-valuemax", Math.round(B.duration));
@@ -1071,8 +1083,10 @@ $("clip").onclick = async (e) => {
   button.disabled = false;
 };
 $("play").onclick = () => setPlaying(!playing);
+$("bigplay").onclick = () => { setPlaying(true); $("play").focus({ preventScroll: true }); };
+$("coached").onclick = () => { remember("coached"); $("coach").hidden = true; };
 addEventListener("keydown", (e) => {
-  if (!B || $("picture").open || $("about").open || e.ctrlKey || e.altKey || e.metaKey || e.target.matches("input, select")) return;
+  if (!B || document.querySelector("dialog[open]") || e.ctrlKey || e.altKey || e.metaKey || e.target.matches("input, select")) return;
   const jump = { ArrowLeft: -10, ArrowRight: 10 }[e.key];
   if (jump) { seek(now + jump * (e.shiftKey ? 6 : 1)); e.preventDefault(); }
   else if (view.deep && "qe".includes(e.key.toLowerCase())) turnView(e.key.toLowerCase() === "q" ? -0.1 : 0.1, 0);
@@ -1081,7 +1095,7 @@ addEventListener("keydown", (e) => {
 new ResizeObserver(() => { if (B && view.whole) fit(); dirty = true; }).observe($("stage"));
 
 $("search").oninput = $("result").onchange = listBattles;
-$("file").onchange = (e) => { addFiles([...e.target.files]); e.target.value = ""; };
+$("file").onchange = (e) => { if (!e.target.files.length) return; $("help").close(); addFiles([...e.target.files]); e.target.value = ""; };
 $("rescan").onclick = async (e) => {
   const b = e.currentTarget;
   b.disabled = true;
@@ -1090,6 +1104,39 @@ $("rescan").onclick = async (e) => {
 };
 addEventListener("dragover", (e) => e.preventDefault());
 addEventListener("drop", (e) => { e.preventDefault(); addFiles([...e.dataTransfer.files]); });
+
+/* ---------- the first steps ---------- */
+
+const LIVELY = "example_2026-12-25_22-52-29_5"; // five named players and a close fight: a better first look than the newest
+const newest = () => library.find((b) => !b.watched) || library[0];
+function openHelp(first) {
+  $("helpwatch").hidden = $("helpfree").hidden = !(online && first);
+  $("helpwatch").disabled = !library.length;
+  $("help").showModal(); $("help").scrollTop = 0;
+}
+$("helpopen").onclick = () => openHelp(!library.some((b) => !isExample(b)));
+$("helpclose").onclick = () => $("help").close();
+$("help").onclick = (e) => { if (e.target === $("help")) $("help").close(); };
+$("help").onclose = () => { if (!B && !location.hash && !narrow.matches && library.length) location.replace("#" + newest().id); }; // no empty map beside the list
+$("helpwatch").onclick = () => {
+  location.hash = (library.find((b) => b.id === LIVELY) || newest()).id; goTo("main"); $("help").close();
+};
+$("helpfile").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } };
+$("helplanguage").textContent = language === "id" ? "English" : "Bahasa Indonesia";
+$("helplanguage").onclick = () => { $("language").value = language === "id" ? "en" : "id"; $("language").onchange({ target: $("language") }); };
+if (online) {
+  $("helpphone").hidden = false;
+  // Its own icon spares people from looking for the address again.
+  const apple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let ask = null;
+  if (!matchMedia("(display-mode: standalone)").matches && !navigator.standalone) {
+    $("helpkeep").hidden = false;
+    $("helphow").textContent = apple ? T("Press Share in Safari, then Add to Home Screen.") : T("Open the browser's menu and choose “Add to Home screen” or “Install”. It then opens like an app, without the address.");
+    addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ask = e; $("install").hidden = false; $("helphow").textContent = T("Add an icon, so it opens like an app without the address."); });
+    addEventListener("appinstalled", () => { $("helpkeep").hidden = true; });
+    $("install").onclick = async () => { const a = ask; ask = null; $("install").hidden = true; if (a) await a.prompt(); };
+  }
+}
 
 /** The address holds the battle and, optionally, a moment: #<battle>@<seconds>. */
 function fromAddress() {
@@ -1103,11 +1150,15 @@ goTo(location.hash.length > 1 ? "main" : "library");
     showLibrary(await (await api("/api/library")).json());
     if (online) {
       const wait = !library.length || location.hash.startsWith("#example_"); // otherwise they may come in later
+      if (!library.length && location.hash.length < 2) openHelp(true);
       if (wait) notice(T("Loading the examples"));
       const more = api("/api/examples").then((r) => r.json()).then(showLibrary).then(() => { if (wait) notice(""); });
       if (wait) await more.catch(() => notice("")); else more.catch(() => {});
+      if (!library.length) $("helpfree").textContent = T("The examples could not be loaded. Check your internet connection and reload the page.");
     }
-    if (location.hash.length > 1) fromAddress(); else if (library.length) location.replace("#" + (library.find((b) => !b.watched) || library[0]).id);
+    if (location.hash.length > 1) fromAddress();
+    // Examples are downloaded one by one, so none before it is asked for or, beside the list, the map is seen.
+    else if (library.length && !$("help").open && !(isExample(newest()) && narrow.matches)) location.replace("#" + newest().id);
   } catch (e) { notice(e.message); }
 })();
 requestAnimationFrame(frame);

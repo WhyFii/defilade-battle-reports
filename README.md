@@ -24,13 +24,13 @@ Ada pertanyaan atau ide? Gabung ke [Discord The YapHub!](https://discord.gg/bpPg
 ## Coba online
 
 1. Buka **https://whyfii.github.io/defilade-battle-reports/** di HP atau PC.
-2. Tekan **Tambah zip**, lalu pilih file laporan Defilade.
-3. Pertempurannya langsung bisa diputar.
+2. Tekan **Tonton contoh** untuk mencoba, atau **Buka laporan saya** lalu pilih file laporan Defilade.
+3. Tekan **Putar**.
 
-Belum punya laporan? Tiga contoh pertempuran sudah tersedia di daftar.
+Belum punya laporan? 40 contoh pertempuran sudah tersedia di daftar. Tombol **Cara pakai** membuka panduannya lagi.
 
 <p>
-<img src="docs/phone-list.webp" width="32%" alt="Di HP: daftar pertempuran dan tombol Tambah zip">
+<img src="docs/phone-list.webp" width="32%" alt="Di HP: daftar pertempuran dan tombol Buka laporan">
 <img src="docs/phone-map.webp" width="32%" alt="Di HP: peta 2D dengan garis waktu">
 <img src="docs/phone-3d.webp" width="32%" alt="Di HP: tampilan 3D peta musim dingin">
 </p>
@@ -41,7 +41,7 @@ Belum punya laporan? Tiga contoh pertempuran sudah tersedia di daftar.
   tidak perlu dipilih ulang. Tombol **Hapus semua** menghapusnya.
 - **Di HP:** satu jari untuk menggeser, dua jari untuk memperbesar dan memutar tampilan 3D.
 - **Seperti aplikasi:** pilih **Tambahkan ke layar utama** di menu browser. Setelah dibuka sekali, halamannya juga
-  bisa dipakai tanpa internet.
+  bisa dipakai tanpa internet, termasuk contoh yang sudah pernah kamu tonton.
 
 ## Cara pakai di Windows
 
@@ -191,8 +191,8 @@ A project by The Yapplay!, unofficial and not made by the game's developers.
 
 ### Try it online
 
-Open **https://whyfii.github.io/defilade-battle-reports/** on a phone or a computer, press **Add zip** and pick a report, or try one of the
-three examples. The game saves them on your PC, in the folder `Defilade reports` on the desktop; to use one on a phone, send it there first.
+Open **https://whyfii.github.io/defilade-battle-reports/** on a phone or a computer, press **Open my report** and pick a report, or **Watch an example**;
+40 are in the list. **How to use** opens the guide again. The game saves them on your PC, in the folder `Defilade reports` on the desktop; to use one on a phone, send it there first.
 Reports are read and kept by your own browser and are not uploaded anywhere. Pick English near the logo.
 Making clips of the game's replays needs the Windows program.
 

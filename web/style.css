@@ -97,3 +97,14 @@ a { color: var(--focus); }
 #search { flex: 1 1 45%; min-width: 0; } #result { flex: 1 1 55%; min-width: 0; } #library .row .button, #library .row button { white-space: nowrap; }
 .battle > div { gap: 8px; } .battle > div > span:first-child { white-space: normal; min-width: 0; } .battle > div > span:last-child { flex: none; }
 #battles { overflow-x: hidden; }
+/* the first steps */
+button.main, .button.main { background: var(--focus); border-color: var(--focus); color: #fff; font-weight: 600; } button.main:hover, .button.main:hover { background: #184f9f; }
+#start > * { flex: 1 1 auto; min-height: 40px; display: flex; align-items: center; justify-content: center; }
+#battles h2 { font-size: 15px; padding: 12px 14px 0; }
+#bigplay { position: absolute; inset: 0; margin: auto; width: fit-content; height: 64px; padding: 0 30px; border: 0; border-radius: 32px; font-size: 22px; background: var(--focus); color: #fff; box-shadow: 0 2px 10px rgba(35,40,31,.35); } #bigplay:hover { background: #184f9f; } #bigplay[hidden] { display: none; }
+#coach { display: flex; align-items: center; gap: 12px; margin: 0 14px 8px; padding: 6px 6px 6px 12px; background: var(--press); border-radius: 3px; } #coach[hidden] { display: none; } #coach span { flex: 1; } #coach button { flex: none; }
+#help { width: min(520px, 94vw); max-height: 94vh; max-height: 94dvh; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: inherit; padding: 20px; font-size: 16px; } #help::backdrop { background: rgba(35,40,31,.6); }
+#helptop { display: flex; justify-content: space-between; align-items: center; } #helptop img { width: 130px; height: auto; border-radius: 3px; }
+#help h2 { font-size: 24px; line-height: 1.2; margin: 16px 0 4px; } #help h3 { font-size: 16px; margin: 18px 0 4px; } #help ol, #help ul { margin: 0; padding-left: 22px; } #help li { margin-bottom: 4px; }
+#helpdo { display: grid; gap: 8px; margin-top: 14px; } #helpdo > * { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 18px; } #helpdo [hidden], #help [hidden] { display: none; }
+#install { margin-top: 8px; } #help .row { margin-top: 18px; } #helpclose { flex: 1; min-height: 44px; }
