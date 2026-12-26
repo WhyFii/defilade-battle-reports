@@ -142,9 +142,9 @@ const RULES = [
   ["^canister \\d+ of strike \\d+ shot down", () => "Napalm tertembak jatuh"],
   ["^went off", () => "Bom JDAM meledak"], ["^exp_\\w*jdam", () => "Bom JDAM dijatuhkan"],
 ].map(([re, say]) => [new RegExp(re.replace(/(?<!\\)\bS\b/g, S)), say]);
-/** Falls back to the game's English for a line it does not know. */
+/** Falls back to the game's English for a line it does not know. English only loses the game's file names. */
 function tellEvent(text) {
-  if (language === "en") return text;
+  if (language === "en") return text.replace(/^exp_\w*jdam.*/, "JDAM dropped").replace(/^went off.*jdam.*/, "JDAM went off").replace(/\(exp_\w+, /, "(");
   for (const [re, say] of RULES) { const m = text.match(re); if (m) { const out = say(...m.slice(1), text); return out[0].toUpperCase() + out.slice(1); } }
   return text;
 }
