@@ -1,4 +1,136 @@
-# Defilade battle report viewer
+# Defilade Battle Reports
+
+**Bahasa Indonesia** | [English](#english)
+
+Tonton ulang pertempuran Defilade kamu di browser, dalam peta 2D atau 3D. Aplikasi ini membaca
+file zip laporan yang disimpan oleh game. Semuanya berjalan di komputermu sendiri: laporan
+tidak diunggah ke mana pun dan tidak pernah diubah.
+
+Proyek dari **The Yapplay!**. Ini proyek penggemar, tidak resmi, dan bukan buatan pengembang game.
+
+### [⬇ Unduh untuk Windows](https://github.com/WhyFii/defilade-battle-reports/releases/latest)
+
+Ada pertanyaan atau ide? Gabung ke [Discord The YapHub!](https://discord.gg/bpPgWtpHnw).
+
+## Cara pakai
+
+1. Unduh file zip Windows dari halaman [Releases](https://github.com/WhyFii/defilade-battle-reports/releases/latest), lalu ekstrak.
+2. Klik dua kali `DefiladeViewer.exe`. Tidak perlu instalasi.
+3. Browser akan terbuka dan menampilkan pertempuranmu.
+
+Biarkan jendela hitam kecilnya tetap terbuka selama aplikasi dipakai. Tutup jendela itu untuk berhenti.
+
+- **Folder laporan ditemukan otomatis** jika bernama `Defilade reports` dan ada di desktop.
+- **Laporan ada di folder lain?** Seret folder itu ke `DefiladeViewer.exe`, atau seret file zip ke
+  halaman di browser.
+- **Muncul "Windows protected your PC"?** Itu karena program gratis ini belum memiliki tanda
+  tangan digital. Pilih **More info**, lalu **Run anyway**, hanya jika kamu mengunduhnya dari sini
+  atau dari orang yang kamu percaya.
+
+Tampilan aplikasinya masih berbahasa Inggris, jadi nama tombol di bawah ini ditulis apa adanya.
+
+## Fitur
+
+- Putar ulang setiap prajurit, kendaraan, dan bangunan, lengkap dengan garis waktu.
+- Peta 2D dan 3D. Klik satu unit untuk mengikutinya.
+- Simbol militer **NATO** atau **Rusia**, dipilih di bagian **Show** pada peta. Tab **Key** menjelaskan artinya.
+- Grafik tiket, prajurit, kendaraan, korban, dan suplai.
+- Rekam peta menjadi video MP4.
+- Pakai tangkapan layar dari game sebagai peta asli di bawah pertempuran.
+
+**Tombol pintas:** Spasi untuk memutar dan menjeda, tombol panah untuk melompat 10 detik (dengan Shift, satu menit).
+
+## Tampilan 3D
+
+Tekan tombol **3D** di peta. Seret untuk menggeser, seret dengan klik kanan (atau Shift + seret, atau
+tombol Q dan E) untuk memutar, dan klik unit untuk mengikutinya dari belakang. Dari jauh, model
+digambar lebih besar dari ukuran aslinya supaya mudah dibedakan.
+
+Laporan tidak berisi bentuk medan, ketinggian, atau arah turet. Karena itu tanahnya datar, helikopter
+terbang di ketinggian tetap, dan semua unit menghadap ke arah terakhir mereka bergerak.
+
+## Medan asli
+
+Game membuat setiap peta dari sebuah seed dengan kode yang tidak dimiliki aplikasi ini. Sebagai
+gantinya, kamu bisa memakai tangkapan layar:
+
+1. Buka peta yang sama di Defilade, lalu perkecil tampilan sampai seluruh peta terlihat.
+2. Ambil tangkapan layar, lalu tambahkan lewat tab **Map** atau tempel dengan Ctrl + V.
+3. Klik letak setiap titik rebut pada gambar.
+
+Dua titik cukup jika peta dilihat tegak lurus dari atas. Empat titik atau lebih juga mengoreksi kamera yang
+miring. Gambar disimpan di browser, satu untuk setiap peta. Perbukitan bisa sedikit menggeser
+posisi, karena gambarnya dibentangkan datar.
+
+## Video
+
+**Record video** memutar peta dari posisi saat ini dan menyimpannya sebagai MP4 ketika dihentikan (WebM
+di browser yang tidak bisa merekam MP4). Biarkan halaman tetap terlihat selama merekam. Yang direkam
+adalah peta ini, bukan tampilan 3D di dalam game. Untuk itu, rekam layar saat game memutar replay.
+
+## Replay dari game
+
+Jika game merekam replay pertempuran itu (opsi RECORD REPLAYS), halaman menampilkan waktunya
+di jam replay game. Replay dicari di folder milik game; `--replays FOLDER` memakai folder lain.
+
+Game tidak bisa melompat ke tengah replay. **Make a clip from here** membuat file replay baru di folder yang
+sama, seukuran aslinya, dan bagian sebelum momen yang dipilih diputar 60 kali lebih cepat. File
+aslinya hanya dibaca. **Fitur ini belum pernah dicoba di dalam game**, dan game mungkin menolak
+replay dari versi yang lebih lama.
+
+Game juga merekam pertempuran saat kamu menonton replay. Rekaman itu tidak masuk daftar maupun
+hitungan kemenangan; pilih **Replays you watched** untuk melihatnya.
+
+## Dari mana angkanya berasal
+
+- `rec_*.jsonl` mencatat setiap prajurit, kendaraan, dan bangunan kira-kira sekali per detik. Posisi, grafik,
+  korban, dan bangkai kendaraan berasal dari sini.
+- `play_*.log` berisi hasil akhir, tiket, siapa yang menghancurkan apa, bangunan, dan chat.
+- Prajurit yang tumbang lalu hilang dari rekaman dihitung tewas. Yang bangkit lagi dihitung
+  diselamatkan. Baris KILLED dari game menghitung keduanya, dan tidak ada di pertandingan
+  versus yang kamu ikuti sebagai tamu.
+- Log mencatat seed peta, nama tempat, blok apartemen, rentang ketinggian, serta jumlah sungai,
+  jembatan, bangunan, dan pohon, tetapi bukan letak sungai dan jalannya. Garis samar di peta
+  adalah jejak kendaraan selama pertempuran.
+- Tampilan AI membutuhkan catatan AI, yang hanya ada di sebagian pertempuran.
+
+## Untuk pengembang
+
+Butuh [Rust](https://rustup.rs).
+
+```
+cargo run --release
+```
+
+Perintah ini membuka http://localhost:7878 (kecuali dengan `--no-browser`). Tanpa argumen, aplikasi membaca
+folder `Defilade reports` di desktop. Kamu juga bisa menyebutkan file zip atau folder lain, dan
+`--port N` mengganti port. Server hanya bisa diakses dari komputer ini. Zip yang diseret ke halaman
+disimpan di memori sampai server berhenti.
+
+Laporan dari satu sesi berisi file yang sama berulang kali. Setiap pertempuran hanya ditampilkan
+sekali, dari zip dengan salinan terlengkap.
+
+`package.ps1` membuat unduhan untuk pemain di folder `dist`. Skrip ini membutuhkan `windres`, bagian dari MinGW-w64.
+
+| Berkas | Isi |
+|---|---|
+| `src/library.rs` | Mencari pertempuran di dalam zip |
+| `src/log.rs` | Membaca log permainan |
+| `src/battle.rs` | Mengubah rekaman menjadi posisi, grafik, korban, dan kejadian |
+| `src/replay.rs` | Membaca dan memotong replay game |
+| `web/` | Halaman web, ditanam ke dalam program |
+| `web/ground.js` | Mencocokkan gambar peta |
+| `web/scene.js` | Model dan tampilan 3D |
+| `web/symbols.js` | Simbol NATO APP-6; tambahkan unit baru di `SIGN_OF` |
+| `web/russian.js` | Simbol Rusia; tambahkan unit baru di `OF` |
+
+Alamat dengan `#<pertempuran>@<detik>` langsung membuka momen tertentu.
+
+---
+
+## English
+
+[Bahasa Indonesia](#defilade-battle-reports) | **English**
 
 Replays the report zips that Defilade saves. A Rust server reads the zips on this
 computer and shows them in the browser. It only listens on this computer and
@@ -6,14 +138,14 @@ never changes a report.
 
 A project by The Yapplay!, unofficial and not made by the game's developers.
 
-## For players
+### For players
 
-Download the Windows zip from Releases, unzip it and double-click `DefiladeViewer.exe`. The
+Download the Windows zip from [Releases](https://github.com/WhyFii/defilade-battle-reports/releases/latest), unzip it and double-click `DefiladeViewer.exe`. The
 browser opens with the battles found on the desktop.
 
 Questions and ideas are welcome on [The YapHub! Discord](https://discord.gg/bpPgWtpHnw).
 
-## From source
+### From source
 
 ```
 cargo run --release
@@ -30,7 +162,7 @@ once, from the zip with the fullest copy.
 `package.ps1` builds the download for players into `dist`. It needs `windres`, which comes
 with MinGW-w64.
 
-## 3D view
+### 3D view
 
 The 3D button on the map switches to a tabletop view with simple models of this viewer's own.
 Drag to move, right-drag (or Shift-drag, or Q and E) to turn, and click a unit to follow it from
@@ -38,7 +170,7 @@ behind. Seen from far off, models are drawn larger than life so they can be told
 Reports have no terrain, height or turret direction: the ground is flat, helicopters
 fly at a fixed height, and everything faces the way it last moved.
 
-## Real terrain
+### Real terrain
 
 The game makes each map from its seed with code this viewer does not have. Instead, the Map
 tab takes a screenshot of the whole map from the game, lined up by clicking the capture
@@ -46,14 +178,14 @@ points in it, and lays it under the battle in both views. It is kept in the brow
 for each map. Two points are enough for a view from straight above; four or more also
 correct for a tilted camera. Hills shift things a little, as the picture is laid flat.
 
-## Videos
+### Videos
 
 "Record video" plays the map from the playhead at the chosen speed and saves what it shows as an
 MP4 when stopped (WebM in browsers without MP4 recording). Keep the page in view while it
 records. It films the map, not the game's 3D view: for that, record the screen while
 the game plays a replay.
 
-## Replays
+### Replays
 
 If the game recorded a replay of a battle (its RECORD REPLAYS option), the page shows
 the time on the game's replay clock next to the playhead. Replays are found in the
@@ -67,7 +199,7 @@ the game yet. The game may also refuse replays recorded by an older version.
 The game also records a battle while you watch a replay. Those are left out of the
 list and the win count; choose "Replays you watched" to see them.
 
-## Where the numbers come from
+### Where the numbers come from
 
 - `rec_*.jsonl` has every soldier, vehicle and building about once a second. Positions,
   charts, deaths and wrecks come from here.
@@ -83,7 +215,7 @@ list and the win count; choose "Replays you watched" to see them.
 Space plays and pauses, the arrow keys jump 10 seconds (with Shift, a minute), and clicking
 a unit follows it. `#<battle>@<seconds>` in the address opens a moment.
 
-## Code
+### Code
 
 `src/library.rs` finds battles in the zips, `src/log.rs` reads the play log,
 `src/battle.rs` turns a recording into frames, series, losses and events,
