@@ -22,34 +22,45 @@ const time = (s) => {
   const two = (n) => String(n).padStart(2, "0"), h = Math.floor(s / 3600);
   return h ? `${h}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`;
 };
-const nice = (s) => s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : "";
+const plain = (s) => s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : "";
+const nice = (s) => wordOf(s) || plain(s);
+const decimal = (n) => n.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** Index of the last entry of a sorted list that is <= v, or -1. */
 const lastAt = (list, v, get = (x) => x) => {
   let lo = 0, hi = list.length;
   while (lo < hi) { const mid = (lo + hi) >> 1; if (get(list[mid]) <= v) lo = mid + 1; else hi = mid; }
   return lo - 1;
 };
-const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const count = (n, one) => `${n} ${T(one)}${n === 1 || language === "id" ? "" : "s"}`;
 const notice = (text) => { $("notice").textContent = text; };
 
 async function api(url, options) {
-  const r = await fetch(url, options);
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `The viewer answered ${r.status}`);
+  const r = await fetch(url, options).catch((e) => { throw new Error(T(e.message)); });
+  if (!r.ok) throw new Error(tellError((await r.json().catch(() => ({}))).error || "") || T("The viewer answered {0}", r.status));
   return r;
 }
+
+translatePage();
+$("language").value = language;
+$("language").onchange = (e) => {
+  try { localStorage.setItem("language", e.target.value); } catch { return notice("Storage is off in this browser, so the language cannot be kept."); }
+  // Come back to the same moment.
+  if (B) history.replaceState(null, "", `#${B.id}@${Math.round(now)}`);
+  location.reload();
+};
 
 /* ---------- library ---------- */
 
 let library = [];
 const resultOf = (b) => b.outcome?.you_won == null ? "none" : b.outcome.you_won ? "won" : "lost";
-const resultText = { won: "Won", lost: "Lost", none: "No result" };
+const resultText = { won: T("Won"), lost: T("Lost"), none: T("No result") };
 
 function showLibrary(data) {
   library = data.battles;
   const real = library.filter((b) => !b.watched), won = real.filter((b) => resultOf(b) === "won").length, lost = real.filter((b) => resultOf(b) === "lost").length;
-  $("count").textContent = `${real.length} battles in ${data.reports} reports: ${won} won, ${lost} lost`;
-  if (!real.length) $("count").textContent = "No battles yet. Defilade saves report zips to a folder named “Defilade reports” on your desktop. Add one here, or drop it on the page.";
-  if (data.problems.length) notice(`${data.problems.length} files could not be read. First: ${data.problems[0]}`);
+  $("count").textContent = T("{0} battles in {1} reports: {2} won, {3} lost", real.length, data.reports, won, lost);
+  if (!real.length) $("count").textContent = T("No battles yet. Defilade saves report zips to a folder named “Defilade reports” on your desktop. Add one here, or drop it on the page.");
+  if (data.problems.length) notice(T("{0} files could not be read. First: {1}", data.problems.length, data.problems[0]));
   listBattles();
 }
 
@@ -59,16 +70,16 @@ function listBattles() {
   let day = "";
   for (const b of library) {
     const h = b.head, names = h.sides.map((s) => s.name);
-    const text = [h.started, h.style, h.mode, b.kind, ...names, ...h.sides.map((s) => s.general)].join(" ").toLowerCase();
+    const text = [h.started, h.style, nice(h.style), h.mode, b.kind, tellKind(b.kind), ...names, ...names.map(nice), ...h.sides.map((s) => s.general)].join(" ").toLowerCase();
     const fits = want === "watched" ? b.watched : !b.watched && (!want || (want === "replay" ? b.has_replay : resultOf(b) === want));
     if (!fits || !words.every((w) => text.includes(w))) continue;
     const [date, clock] = h.started.split(" ");
     if (date !== day) {
       day = date;
-      out.push(el("h3", { textContent: new Date(date + "T12:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "long" }) }));
+      out.push(el("h3", { textContent: new Date(date + "T12:00").toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "long" }) }));
     }
     const sides = el("span");
-    h.sides.forEach((s, i) => sides.append(i ? " v " : "", chip(s), nice(s.name)));
+    h.sides.forEach((s, i) => sides.append(i ? T(" v ") : "", chip(s), nice(s.name)));
     const row = el("button", { type: "button", className: "battle", onclick: () => { location.hash = b.id; } },
       el("div", {}, sides, el("span", { textContent: resultText[resultOf(b)] })),
       el("div", { className: "soft" }, `${clock?.slice(0, 5) ?? ""}  ${nice(h.style)}`, el("span", { textContent: b.duration ? time(b.duration) : "" })));
@@ -76,12 +87,12 @@ function listBattles() {
     row.setAttribute("aria-current", b.id === B?.id);
     out.push(row);
   }
-  $("battles").replaceChildren(...(out.length ? out : [el("p", { className: "block soft", textContent: library.length ? "No battle matches." : "No battles yet. Drop a report zip anywhere on this page." })]));
+  $("battles").replaceChildren(...(out.length ? out : [el("p", { className: "block soft", textContent: T(library.length ? "No battle matches." : "No battles yet. Drop a report zip anywhere on this page.") })]));
 }
 
 async function addFiles(files) {
   for (const f of files) {
-    notice(`Reading ${f.name}`);
+    notice(T("Reading {0}", f.name));
     try {
       showLibrary(await (await api(`/api/upload?name=${encodeURIComponent(f.name)}`, { method: "POST", body: f })).json());
       notice("");
@@ -114,7 +125,7 @@ let opening = 0;
 async function openBattle(id, at) {
   const ticket = ++opening;
   setPlaying(false); stopVideo();
-  notice("Opening the battle");
+  notice(T("Opening the battle"));
   try {
     const path = `/api/battle/${encodeURIComponent(id)}`;
     const [info, raw] = await Promise.all([api(path).then((r) => r.json()), api(path + "/frames").then((r) => r.arrayBuffer())]);
@@ -124,16 +135,17 @@ async function openBattle(id, at) {
     if (ticket === opening) notice(e.message);
     return;
   }
-  notice(B.duration ? "" : "This match ended before the battle began, so there is nothing to replay.");
+  notice(B.duration ? "" : T("This match ended before the battle began, so there is nothing to replay."));
   picked = 0; hover = null; nextIndex.frame = -1;
   now = Math.min(at || 0, B.duration);
   B.tracks = drawTracks();
+  B.shots = Shots.find(B); Shots.clear();
   loadPicture();
   if (tab === "ai" && !B.minds.length) tab = "events";
-  const h = B.head, o = B.outcome, km = (h.half * 2 / 1000).toFixed(1);
-  document.title = `${h.sides.map((s) => nice(s.name)).join(" v ")}, ${h.started}`;
-  $("title").firstElementChild.textContent = o ? `${nice(o.winner)} won: ${o.reason.replace(/\b(BLUE|RED|REBELS|MILITIA)\b/g, nice)}` : "No result in the report";
-  $("title").lastElementChild.textContent = [h.started.slice(0, 16), `${nice(h.style)}, ${km} km across`, nice(B.rules), B.kind, time(B.duration), h.build.split(" ")[0]].filter(Boolean).join("  ·  ");
+  const h = B.head, o = B.outcome, km = decimal(h.half * 2 / 1000);
+  document.title = `${h.sides.map((s) => nice(s.name)).join(T(" v "))}, ${h.started}`;
+  $("title").firstElementChild.textContent = o ? T("{0} won: {1}", nice(o.winner), tellReason(o.reason)) : T("No result in the report");
+  $("title").lastElementChild.textContent = [h.started.slice(0, 16), `${nice(h.style)}, ${T("{0} km across", km)}`, nice(B.rules), tellKind(B.kind), time(B.duration), h.build.split(" ")[0]].filter(Boolean).join("  ·  ");
   for (const b of document.querySelectorAll(".battle")) b.setAttribute("aria-current", b.dataset.id === id);
   // Scrolls the list alone; scrollIntoView would also move the page in a narrow window.
   const list = $("battles"), row = list.querySelector("[aria-current=true]");
@@ -141,19 +153,20 @@ async function openBattle(id, at) {
     const l = list.getBoundingClientRect(), r = row.getBoundingClientRect();
     if (r.top < l.top || r.bottom > l.bottom) list.scrollTop += r.top - l.top - l.height / 3;
   }
-  $("replay").hidden = !B.replay; $("clipnote").textContent = B.replay ? `Recorded in ${B.replay.build.split(" ")[0]}. A newer game may refuse it.` : "";
+  $("replay").hidden = !B.replay; $("clipnote").textContent = B.replay ? T("Recorded in {0}. A newer game may refuse it.", B.replay.build.split(" ")[0]) : "";
   fit(); buildLayers(); buildTabs(); buildScore(); buildPanel(); seek(now);
 }
 
 function seek(t) {
   if (!B) return;
   now = Math.max(0, Math.min(t, B.duration));
+  Shots.clear();
   dirty = true;
 }
 function setPlaying(on) {
   if (on && B && now >= B.duration) now = 0;
   playing = on && !!B;
-  $("play").textContent = playing ? "Pause" : "Play";
+  $("play").textContent = T(playing ? "Pause" : "Play");
 }
 
 /* ---------- map ---------- */
@@ -162,17 +175,18 @@ const LAYERS = [
   ["men", "Soldiers", true], ["veh", "Vehicles", true], ["str", "Bases and buildings", true],
   ["signs", "Map symbols", true, () => view.deep],
   ["picture", "Map picture", true, () => B.picture], ["land", "Place names and flats", true, () => B.land],
+  ["shots", "Killing shots", true], ["guessed", "Other hits (guessed)", true],
   ["tracks", "Vehicle tracks", true], ["loss", "Losses so far", false],
   ["plan", "AI orders", true, () => B.minds.length], ["guess", "Where the AI thinks you are", false, () => B.minds.length],
 ];
 const on = Object.fromEntries(LAYERS.map((l) => [l[0], l[2]]));
 function buildLayers() {
-  const pick = el("select", { onchange: () => setSymbols(pick.value) }, el("option", { value: "nato", textContent: "NATO" }), el("option", { value: "russian", textContent: "Russian" }));
+  const pick = el("select", { onchange: () => setSymbols(pick.value) }, el("option", { value: "nato", textContent: "NATO" }), el("option", { value: "russian", textContent: T("Russian") }));
   pick.value = symbols;
-  $("layers").replaceChildren(el("legend", { textContent: "Show" }), ...LAYERS.filter((l) => !l[3] || l[3]()).map(([key, text]) => {
+  $("layers").replaceChildren(el("legend", { textContent: T("Show") }), ...LAYERS.filter((l) => !l[3] || l[3]()).map(([key, text]) => {
     const box = el("input", { type: "checkbox", checked: on[key], onchange: () => { on[key] = box.checked; dirty = true; } });
-    return el("label", {}, box, " " + text);
-  }), el("label", { className: "choice" }, "Symbols ", pick));
+    return el("label", {}, box, " " + T(text));
+  }), el("label", { className: "choice" }, T("Symbols "), pick));
 }
 let symbols = "nato";
 try { if (localStorage.getItem("symbols") === "russian") symbols = "russian"; } catch { /* storage is off: NATO each time */ }
@@ -275,6 +289,7 @@ function drawMap() {
     if (on.men) for (const u of shown) if (u.cls === MAN) drawMan(u);
     if (on.veh) for (const u of shown) if (u.cls === VEHICLE) drawVehicle(u);
   }
+  Shots.draw(ctx, frameTime, (x, z, y) => toScreen(x, z, y), view.s, (side) => colorOf(head.sides[side]));
   if (B.minds.length) drawMinds();
   if (followed) drawTrail(followed);
 }
@@ -405,7 +420,7 @@ function drawPoints() {
     if (place) label(nameCase(place), px, py + (view.deep ? -22 : 22), { size: 12 });
   });
 }
-const nameCase = (s) => s.split(" ").map(nice).join(" ");
+const nameCase = (s) => s.split(" ").map(plain).join(" ");
 /** Hostile means not on the team of the player the report belongs to. */
 const isFoe = (side) => side?.team !== B.head.sides[B.head.player]?.team;
 const signOf = (name) => SIGN_OF[name] || "unknown";
@@ -438,7 +453,7 @@ function drawVehicle(u) {
   if (truck && view.s < 1.5 && !lost) return view.deep ? undefined : speck(...toScreen(u.x, u.z), 2.6, look(u));
   const h = Math.min(truck ? 16 : 22, (truck ? 8 : 12) + view.s * 3), [x, y] = signPlace(u, h);
   drawMark(ctx, x, y, h, markOf(name), { ...look(u), lost });
-  if (view.s > (truck ? 3 : 0.8) && !lost) label(name, x, y - h - 3);
+  if (view.s > (truck ? 3 : 0.8) && !lost) label(unitName(name), x, y - h - 3);
 }
 function drawTrail(u) {
   const { f } = B, end = lastAt(f.time, now), pts = [];
@@ -478,14 +493,15 @@ function drawMinds() {
       ctx.strokeStyle = c; ctx.lineWidth = 2.5; ctx.setLineDash([9, 5]);
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]);
       ctx.beginPath(); ctx.moveTo(tx - 11 * Math.cos(a - .45), ty - 11 * Math.sin(a - .45)); ctx.lineTo(tx, ty); ctx.lineTo(tx - 11 * Math.cos(a + .45), ty - 11 * Math.sin(a + .45)); ctx.stroke();
-      label(`${nice(g.phase)}: ${g.men} men, ${count(g.hulls, "vehicle")}`, (x + tx) / 2, (y + ty) / 2 - 9);
+      label(T("{0}: {1} men, {2}", nice(g.phase), g.men, count(g.hulls, "vehicle")), (x + tx) / 2, (y + ty) / 2 - 9);
     }
   }
 }
 
 function describe(u) {
   const side = nice(B.head.sides[u.side]?.name), n = nameOf(u);
-  const state = u.flag === DOWN && u.cls !== BUILDING ? (u.cls === MAN ? "Down" : "Wrecked") : u.cls === BUILDING && !u.flag ? "Being built" : `${u.hp}% health`;
+  const state = u.flag === DOWN && u.cls !== BUILDING ? T(u.cls === MAN ? "Down" : "Wrecked") : u.cls === BUILDING && !u.flag ? T("Being built") : T("{0}% health", u.hp);
+  if (language === "id") return `${unitName(n)} ${side}\n${state}`;
   return `${side} ${u.cls === VEHICLE ? n : n.toLowerCase()}\n${state}`;
 }
 function unitAt(px, py) {
@@ -524,8 +540,8 @@ function turnView(yaw, pitch) {
   view.steered = true; dirty = true;
 }
 function setDeep(yes) {
-  if (yes && !Scene.start($("map3d"), () => { setDeep(false); $("deep").disabled = true; notice("The graphics card dropped the 3D view. Reload the page to use it again."); })) {
-    return notice("This browser cannot show 3D. It needs WebGL 2.");
+  if (yes && !Scene.start($("map3d"), () => { setDeep(false); $("deep").disabled = true; notice(T("The graphics card dropped the 3D view. Reload the page to use it again.")); })) {
+    return notice(T("This browser cannot show 3D. It needs WebGL 2."));
   }
   view.deep = yes; view.steered = false;
   $("map3d").hidden = $("hint").hidden = !yes;
@@ -569,7 +585,7 @@ const METRICS = { tickets: "Tickets", men: "Soldiers", hulls: "Vehicles", dead: 
 let metric = "tickets";
 const seriesNow = () => metric === "tickets" ? [B.series.ticket_m, B.series.tickets] : [B.series.m, B.series[metric]];
 $("metrics").append(...Object.entries(METRICS).map(([key, text]) => {
-  const b = el("button", { type: "button", textContent: text, onclick: () => {
+  const b = el("button", { type: "button", textContent: T(text), onclick: () => {
     metric = key; dirty = true;
     for (const o of $("metrics").children) o.setAttribute("aria-pressed", o === b);
   } });
@@ -577,7 +593,7 @@ $("metrics").append(...Object.entries(METRICS).map(([key, text]) => {
   return b;
 }));
 
-const line = $("timeline"), tc = line.getContext("2d"), PAD = { l: 48, r: 84 };
+const line = $("timeline"), tc = line.getContext("2d"), PAD = { l: 48, r: 104 };
 function drawTimeline() {
   const [w, h, d] = size(line), { head, series: s } = B, len = B.duration || 1;
   const X = (m) => PAD.l + m / len * (w - PAD.l - PAD.r);
@@ -604,10 +620,10 @@ function drawTimeline() {
   const unit = 10 ** Math.floor(Math.log10(max)), step = [0.25, 0.5, 1, 2, 5].map((k) => k * unit).find((k) => k >= 1 && max / k <= 3.5) || unit * 5;
   const ceil = Math.ceil(max / step) * step, Y = (v) => bottom - v / ceil * (bottom - top);
   tc.lineWidth = 1; tc.strokeStyle = "#dcd9ca";
-  for (let v = 0; v <= ceil; v += step) { tc.beginPath(); tc.moveTo(PAD.l, Y(v)); tc.lineTo(w - PAD.r, Y(v)); tc.stroke(); text(v.toLocaleString(), PAD.l - 8, Y(v), "right"); }
+  for (let v = 0; v <= ceil; v += step) { tc.beginPath(); tc.moveTo(PAD.l, Y(v)); tc.lineTo(w - PAD.r, Y(v)); tc.stroke(); text(v.toLocaleString(LOCALE), PAD.l - 8, Y(v), "right"); }
   const every = [60, 300, 600, 900, 1800, 3600].find((k) => len / k <= 10) || 7200;
   for (let m = 0; m < len; m += every) text(time(m), X(m), h - 8, m ? "center" : "left");
-  if (!ms.length) text("The report has no tickets for this battle.", PAD.l + 8, (top + bottom) / 2);
+  if (!ms.length) text(T("The report has no tickets for this battle."), PAD.l + 8, (top + bottom) / 2);
 
   const ends = [];
   lists.forEach((l, i) => {
@@ -638,7 +654,7 @@ line.onpointermove = (e) => {
   hover = lineTime(e); dirty = true;
   if (scrub) seek(hover);
   const [ms, lists] = seriesNow(), i = Math.max(0, lastAt(ms, hover));
-  tip([time(hover), ...lists.map((l, k) => `${nice(B.head.sides[k].name)}: ${l[i] == null ? "none" : Math.round(l[i]).toLocaleString()} ${METRICS[metric].toLowerCase()}`)].join("\n"), e);
+  tip([time(hover), ...lists.map((l, k) => `${nice(B.head.sides[k].name)}: ${l[i] == null ? T("none") : Math.round(l[i]).toLocaleString(LOCALE)} ${T(METRICS[metric]).toLowerCase()}`)].join("\n"), e);
 };
 
 /* ---------- right side ---------- */
@@ -646,15 +662,15 @@ line.onpointermove = (e) => {
 const SCORE = [["Tickets", "tickets"], ["Points held", null], ["Soldiers", "men"], ["Vehicles", "hulls"], ["Deaths", "dead"], ["Supply", "supply"], ["Manpower", "manpower"]];
 let cells = [];
 function buildScore() {
-  const head = el("tr", {}, el("th"), ...B.head.sides.map((s, i) => el("th", { className: "num" }, chip(s), nice(s.name) + (i === B.head.player && s.human ? " (you)" : ""))));
+  const head = el("tr", {}, el("th"), ...B.head.sides.map((s, i) => el("th", { className: "num" }, chip(s), nice(s.name) + (i === B.head.player && s.human ? T(" (you)") : ""))));
   cells = SCORE.map(() => B.head.sides.map(() => el("td", { className: "num" })));
-  $("score").replaceChildren(el("thead", {}, head), el("tbody", {}, ...SCORE.map(([t], r) => el("tr", {}, el("th", { textContent: t }), ...cells[r]))));
+  $("score").replaceChildren(el("thead", {}, head), el("tbody", {}, ...SCORE.map(([t], r) => el("tr", {}, el("th", { textContent: T(t) }), ...cells[r]))));
 }
 function drawScore() {
   const s = B.series, i = Math.max(0, lastAt(s.m, now)), t = Math.max(0, lastAt(s.ticket_m, now));
   SCORE.forEach(([, key], r) => cells[r].forEach((c, side) => {
     const v = key === "tickets" ? s.tickets[side][t] : key ? s[key][side][i] : (s.points[i] || []).filter((o) => o === side).length;
-    const out = v == null ? "–" : Math.round(v).toLocaleString();
+    const out = v == null ? "–" : Math.round(v).toLocaleString(LOCALE);
     if (c.textContent !== out) c.textContent = out;
   }));
 }
@@ -663,7 +679,7 @@ const TABS = { events: "Events", losses: "Losses", ai: "AI", map: "Map", key: "K
 let tab = "events";
 function buildTabs() {
   $("tabs").replaceChildren(...Object.entries(TABS).filter(([k]) => k !== "ai" || B.minds.length).map(([key, text]) => {
-    const b = el("button", { type: "button", textContent: text, onclick: () => { tab = key; buildTabs(); buildPanel(); dirty = true; } });
+    const b = el("button", { type: "button", textContent: T(text), onclick: () => { tab = key; buildTabs(); buildPanel(); dirty = true; } });
     b.setAttribute("aria-pressed", key === tab);
     return b;
   }));
@@ -681,20 +697,21 @@ function buildPanel() {
   if (tab === "key") return void panel.replaceChildren(...keyPanel());
   const filters = KINDS.filter(([k]) => B.events.some((e) => e.kind === k)).map(([key, text]) => {
     const box = el("input", { type: "checkbox", checked: kindOn[key], onchange: () => { kindOn[key] = box.checked; buildPanel(); dirty = true; } });
-    return el("label", {}, box, " " + text);
+    return el("label", {}, box, " " + T(text));
   });
   feed = B.events.filter((e) => kindOn[e.kind] ?? true).map((e) => {
     const dot = el("i");
     dot.style.background = e.side == null ? "transparent" : colorOf(B.head.sides[e.side]);
-    const text = e.text.replace(/§\w\s?/g, "").replace(/ \((knocked out)\)/, " $1").replace(/ \(?(?:base )?at -?\d+,-?\d+\)?/, "");
+    const said = e.text.replace(/§\w\s?/g, "").replace(/ \((knocked out)\)/, " $1").replace(/ \((?:base )?at -?\d+,-?\d+\)| at -?\d+,-?\d+/, ""), text = e.kind === "chat" ? said : tellEvent(said);
     const row = el("button", { type: "button", className: "event", onclick: () => {
       seek(e.m);
       if (e.pos) { picked = 0; view.whole = false; [view.x, view.z] = e.pos; view.s = Math.max(view.s, 1); }
+      Shots.show(B.shots, e.m, performance.now(), wantShot);
     } }, el("span", { className: "soft num", textContent: time(e.m) }), dot, el("span", { textContent: text }));
     return { m: e.m, row };
   });
   panel.replaceChildren(el("div", { className: "filters" }, ...filters), ...feed.map((f) => f.row),
-    ...(B.has_log ? [] : [el("p", { className: "block soft", textContent: "The report has no log for this battle, so only wrecks are listed." })]));
+    ...(B.has_log ? [] : [el("p", { className: "block soft", textContent: T("The report has no log for this battle, so only wrecks are listed.") })]));
 }
 function drawPanel() {
   if (tab === "ai") return drawThinking();
@@ -714,36 +731,36 @@ function lossPanel() {
     const rows = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([name, n]) => {
       const bar = el("span", { className: "bar" });
       bar.style.width = n / max * 100 + "%"; bar.style.background = colorOf(s);
-      return el("tr", {}, el("th", { textContent: name }), el("td", { className: "num", textContent: n }), el("td", { className: "wide" }, bar));
+      return el("tr", {}, el("th", { textContent: unitName(name) }), el("td", { className: "num", textContent: n }), el("td", { className: "wide" }, bar));
     });
     return el("section", { className: "block" }, el("h3", {}, chip(s), nice(s.name)),
-      el("p", { textContent: `${t.dead} of ${t.men_fielded} soldiers died. ${t.downed} went down and ${t.revived} got back up.` }),
+      el("p", { textContent: T("{0} of {1} soldiers died. {2} went down and {3} got back up.", t.dead, t.men_fielded, t.downed, t.revived) }),
       el("table", {}, ...rows(t.dead_by_class)),
-      el("p", { textContent: `${count(t.wrecked, "vehicle")} wrecked.` }),
+      el("p", { textContent: T("{0} wrecked.", count(t.wrecked, "vehicle")) }),
       el("table", {}, ...rows(t.wrecked_by_hull)));
   });
 }
 
 function mapPanel() {
-  const { head, land } = B, km = (m) => `${(m / 1000).toFixed(1)} km`;
+  const { head, land } = B, km = (m) => `${decimal(m / 1000)} km`;
   const facts = [["Seed", head.map_seed], ["Ground", nice(head.style)], ["Across", km(head.half * 2)]];
-  if (land?.heights) facts.push(["Heights", `${Math.round(land.heights[0])} to ${Math.round(land.heights[1])} m`]);
-  if (land?.rivers) facts.push(["Rivers", land.rivers.length ? `${land.rivers.length} (${land.rivers.map(km).join(", ")} long)` : "None"]);
+  if (land?.heights) facts.push(["Heights", T("{0} to {1} m", Math.round(land.heights[0]), Math.round(land.heights[1]))]);
+  if (land?.rivers) facts.push(["Rivers", land.rivers.length ? T("{0} ({1} long)", land.rivers.length, land.rivers.map(km).join(language === "id" ? "; " : ", ")) : T("None")]);
   if (land?.bridges != null) facts.push(["Bridges", land.bridges]);
   if (land?.buildings != null) facts.push(["Buildings", land.buildings]);
   if (land?.flats.length) facts.push(["Apartment blocks", land.flats.length]);
-  if (land?.trees != null) facts.push(["Trees", land.trees.toLocaleString("en")]);
-  const buttons = [el("button", { type: "button", textContent: B.picture ? "Replace the picture" : "Add a map picture", onclick: () => $("picturefile").click() })];
-  if (B.picture) buttons.push(el("button", { type: "button", textContent: "Remove it", onclick: dropPicture }));
+  if (land?.trees != null) facts.push(["Trees", land.trees.toLocaleString(LOCALE)]);
+  const buttons = [el("button", { type: "button", textContent: T(B.picture ? "Replace the picture" : "Add a map picture"), onclick: () => $("picturefile").click() })];
+  if (B.picture) buttons.push(el("button", { type: "button", textContent: T("Remove it"), onclick: dropPicture }));
   return [
-    el("section", { className: "block" }, el("h3", { textContent: "This map" }),
-      el("table", {}, ...facts.map(([k, v]) => el("tr", {}, el("th", { className: "soft", textContent: k }), el("td", { textContent: v })))),
-      ...(land ? [] : [el("p", { className: "soft", textContent: "The report's log does not describe this map." })])),
-    el("section", { className: "block" }, el("h3", { textContent: "Real terrain" }),
-      el("p", { textContent: "The report does not say where rivers, roads, bridges and houses are. A screenshot of the game does:" }),
-      el("ol", {}, ...["In Defilade, open this map in a match or a replay.", "Zoom out until you see all of it, looking as straight down as you can.", "Take a screenshot, then add it here or paste it with Ctrl+V.", "Click where the capture points are."].map((t) => el("li", { textContent: t }))),
+    el("section", { className: "block" }, el("h3", { textContent: T("This map") }),
+      el("table", {}, ...facts.map(([k, v]) => el("tr", {}, el("th", { className: "soft", textContent: T(k) }), el("td", { textContent: v })))),
+      ...(land ? [] : [el("p", { className: "soft", textContent: T("The report's log does not describe this map.") })])),
+    el("section", { className: "block" }, el("h3", { textContent: T("Real terrain") }),
+      el("p", { textContent: T("The report does not say where rivers, roads, bridges and houses are. A screenshot of the game does:") }),
+      el("ol", {}, ...["In Defilade, open this map in a match or a replay.", "Zoom out until you see all of it, looking as straight down as you can.", "Take a screenshot, then add it here or paste it with Ctrl+V.", "Click where the capture points are."].map((t) => el("li", { textContent: T(t) }))),
       el("div", { className: "row" }, ...buttons),
-      el("p", { className: "soft", textContent: "It is kept in this browser and used for every battle on the same map." })),
+      el("p", { className: "soft", textContent: T("It is kept in this browser and used for every battle on the same map.") })),
   ];
 }
 
@@ -768,13 +785,13 @@ function showPicture(b, picture) {
 }
 async function dropPicture() {
   const b = B;
-  try { await Ground.remove(mapKey()); showPicture(b, null); } catch (e) { notice(`The picture could not be removed: ${e?.message}`); }
+  try { await Ground.remove(mapKey()); showPicture(b, null); } catch (e) { notice(T("The picture could not be removed: {0}", e?.message)); }
 }
 async function startLining(file) {
   if (!B || !file) return;
-  if (B.head.points.length < 2) return notice("This battle has too few capture points to line a picture up with.");
+  if (B.head.points.length < 2) return notice(T("This battle has too few capture points to line a picture up with."));
   try { lining = { b: B, image: await createImageBitmap(file), spots: B.head.points.map(() => undefined), at: 0 }; }
-  catch { return notice("That file is not a picture this browser can open."); }
+  catch { return notice(T("That file is not a picture this browser can open.")); }
   setPlaying(false);
   const { image } = lining, room = Math.min(1, (innerWidth * 0.96 - 30) / image.width, (innerHeight * 0.96 - 200) / image.height);
   Object.assign($("picturecanvas"), { width: Math.round(image.width * room), height: Math.round(image.height * room) });
@@ -806,10 +823,10 @@ function drawLining() {
     b.setAttribute("aria-pressed", i === lining.at);
     return b;
   }));
-  $("pictureask").textContent = `Click the foot of the flag at ${title(lining.at)}.`;
+  $("pictureask").textContent = T("Click the foot of the flag at {0}.", title(lining.at));
   $("pictureuse").disabled = !m;
-  $("picturenote").textContent = done < 2 ? "Two places are the least; four or more also correct for a tilted camera."
-    : !m ? "These places are too close to a line. Mark another." : done < points.length ? "Dashed circles show where the other points should be. If they are off, mark them too." : "Every place is marked.";
+  $("picturenote").textContent = T(done < 2 ? "Two places are the least; four or more also correct for a tilted camera."
+    : !m ? "These places are too close to a line. Mark another." : done < points.length ? "Dashed circles show where the other points should be. If they are off, mark them too." : "Every place is marked.");
 }
 $("picturecanvas").onclick = (e) => {
   lining.spots[lining.at] = [e.offsetX, e.offsetY];
@@ -823,7 +840,7 @@ $("pictureuse").onclick = async () => {
   on.picture = true;
   showPicture(b, flat);
   try { await Ground.save(key, await new Promise((r) => flat.toBlob(r, "image/webp", 0.92))); }
-  catch (e) { notice(`The picture is shown but could not be kept: ${e?.message}`); }
+  catch (e) { notice(T("The picture is shown but could not be kept: {0}", e?.message)); }
 };
 $("picturecancel").onclick = () => $("picture").close();
 $("picturefile").onchange = (e) => { startLining(e.target.files[0]); e.target.value = ""; };
@@ -849,13 +866,16 @@ function keyPanel() {
   const russian = symbols === "russian", [man, tank] = russian ? ["barracks", "tank"] : ["infantry", "armour"];
   const sideNote = (s) => russian ? (isFoe(s) ? "Hostile: points right" : "Friendly: points left") : isFoe(s) ? "Hostile: diamond" : "Friendly: rectangle";
   return [
-    el("section", { className: "block" }, el("h3", { textContent: russian ? "Sides" : "Frames" }), el("table", {},
-      ...sides.map((s) => row(symbolPicture(russian ? "ifv" : "infantry", { foe: isFoe(s), color: colorOf(s) }), nice(s.name), sideNote(s))),
-      row(symbolPicture(man, { ...own, planned: true, building: true }), "Being built", russian ? "Dashed lines" : "Dashed frame. A bar on top marks a building."),
-      row(symbolPicture(tank, { ...own, lost: true }), "Wrecked vehicle"))),
-    el("section", { className: "block" }, el("h3", { textContent: "Signs" }), el("table", {},
-      ...[...signs].map(([sign, names]) => row(symbolPicture(sign, { ...own, staff: sign === "base" }), russian ? Russian.name(sign) : SIGN_NAMES[sign], names.join(", ").toLowerCase().replace(/\b[a-z]*\d[\w-]*|\b\w+-\d+\w*/g, (m) => m.toUpperCase())))),
-      el("p", { className: "soft", textContent: (russian ? "Signs follow the Soviet Army table, still the base of Russian maps, with letters where it has no match. Real maps use red for their own side and blue for the enemy; here each side keeps its own colour." : "Signs follow NATO APP-6, with the nearest one where it has no match.") + " Change the set under Show, on the map. Zoom in to see soldiers and supply trucks as full symbols." })),
+    el("section", { className: "block" }, el("h3", { textContent: T(russian ? "Sides" : "Frames") }), el("table", {},
+      ...sides.map((s) => row(symbolPicture(russian ? "ifv" : "infantry", { foe: isFoe(s), color: colorOf(s) }), nice(s.name), T(sideNote(s)))),
+      row(symbolPicture(man, { ...own, planned: true, building: true }), T("Being built"), T(russian ? "Dashed lines" : "Dashed frame. A bar on top marks a building.")),
+      row(symbolPicture(tank, { ...own, lost: true }), T("Wrecked vehicle")))),
+    el("section", { className: "block" }, el("h3", { textContent: T("Signs") }), el("table", {},
+      ...[...signs].map(([sign, names]) => row(symbolPicture(sign, { ...own, staff: sign === "base" }), T(russian ? Russian.name(sign) : SIGN_NAMES[sign]), names.map(unitName).join(", ").toLowerCase().replace(/\b[a-z]*\d[\w-]*|\b\w+-\d+\w*/g, (m) => m.toUpperCase())))),
+      el("p", { className: "soft", textContent: T(russian ? "Signs follow the Soviet Army table, still the base of Russian maps, with letters where it has no match. Real maps use red for their own side and blue for the enemy; here each side keeps its own colour." : "Signs follow NATO APP-6, with the nearest one where it has no match.") + T(" Change the set under Show, on the map. Zoom in to see soldiers and supply trucks as full symbols.") })),
+    el("section", { className: "block" }, el("h3", { textContent: T("Shots") }),
+      el("p", { className: "soft", textContent: T("The report often names the kind of weapon that destroyed a vehicle, but not which unit fired. The nearest one of that kind is shown firing.") }),
+      el("p", { className: "soft", textContent: T("It never says who hit a soldier, or a vehicle that survived, and sometimes not who destroyed one. There the nearest armed enemy is a guess, marked with a dashed line. Misses are not recorded, so they are not shown. Both can be switched off under Show.") })),
   ];
 }
 
@@ -866,21 +886,21 @@ function drawThinking() {
   const blocks = minds.flatMap((mind) => {
     const s = sideOfTeam(mind.team), k = mind.believes || {}, n = (x) => (x || []).length;
     return [
-      el("section", { className: "block" }, el("h3", {}, chip(s), `${nice(s.name)}${s.general ? `, general ${nice(s.general)}` : ""}`),
-        el("p", { textContent: `Knows of ${count(n(k.men), "enemy soldier")}, ${count(n(k.hulls), "vehicle")} and ${count(n(k.bases), "base")}.` })),
+      el("section", { className: "block" }, el("h3", {}, chip(s), s.general ? T("{0}, general {1}", nice(s.name), plain(s.general)) : nice(s.name)),
+        el("p", { textContent: T("Knows of {0}, {1} and {2}.", count(n(k.men), "enemy soldier"), count(n(k.hulls), "vehicle"), count(n(k.bases), "base")) })),
       ...mind.groups.map((g) => el("section", { className: "block" },
-        el("h3", { textContent: `Force ${g.id}: ${nice(g.phase)}` }),
-        el("p", { textContent: `${g.men} men and ${count(g.hulls, "vehicle")}, going for ${targetName(g)}` }),
-        el("p", { className: "soft", textContent: g.gate || "" }))),
-      ...(mind.groups.length ? [] : [el("p", { className: "block soft", textContent: "No attack force formed right now." })]),
+        el("h3", { textContent: T("Force {0}: {1}", g.id, nice(g.phase)) }),
+        el("p", { textContent: T("{0} men and {1}, going for {2}", g.men, count(g.hulls, "vehicle"), targetName(g)) }),
+        el("p", { className: "soft", textContent: tellGate(g.gate || "") }))),
+      ...(mind.groups.length ? [] : [el("p", { className: "block soft", textContent: T("No attack force formed right now.") })]),
     ];
   });
-  $("panel").replaceChildren(...(blocks.length ? blocks : [el("p", { className: "block soft", textContent: "Nothing recorded at this moment." })]));
+  $("panel").replaceChildren(...(blocks.length ? blocks : [el("p", { className: "block soft", textContent: T("Nothing recorded at this moment.") })]));
 }
 function targetName(g) {
-  if (!g.at) return "no target yet";
+  if (!g.at) return T("no target yet");
   const p = B.head.points.find(([, x, z]) => Math.hypot(x - g.at[0], z - g.at[1]) < 30);
-  return p ? `point ${p[0]}` : g.target === "struct" ? "an enemy building" : `${g.target || "a place"} at ${g.at.map(Math.round).join(", ")}`;
+  return p ? T("point {0}", p[0]) : g.target === "struct" ? T("an enemy building") : T("{0} at {1}", T(g.target || "a place"), g.at.map(Math.round).join(", "));
 }
 
 /* ---------- saving the map as a video ---------- */
@@ -888,14 +908,14 @@ function targetName(g) {
 let video = null;
 function startVideo() {
   const type = ["video/mp4", "video/webm"].find((t) => window.MediaRecorder?.isTypeSupported(t));
-  if (!type) return notice("This browser cannot record video. Chrome and Edge can.");
+  if (!type) return notice(T("This browser cannot record video. Chrome and Edge can."));
   // H.264 wants even sizes; the size stays put even if the window changes.
   const canvas = el("canvas", { width: map.width & ~1, height: map.height & ~1 });
   const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 12e6 });
   const parts = [], name = `defilade_${B.id}_${time(now).replaceAll(":", "-")}.${type.slice(6)}`;
   video = { canvas, g: canvas.getContext("2d"), recorder, began: performance.now(), text: "" };
   recorder.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
-  recorder.onerror = (e) => { notice(`The recording failed: ${e.error?.message || "unknown reason"}`); stopVideo(); };
+  recorder.onerror = (e) => { notice(T("The recording failed: {0}", e.error?.message || T("unknown reason"))); stopVideo(); };
   recorder.onstop = () => {
     if (!parts.length) return;
     const url = URL.createObjectURL(new Blob(parts, { type }));
@@ -913,7 +933,7 @@ function stopVideo() {
   video = null;
   setPlaying(false);
   $("record").setAttribute("aria-pressed", false);
-  $("record").textContent = "Record video";
+  $("record").textContent = T("Record video");
 }
 /** The map as it is on screen, with the clock and tickets written on it. */
 function drawVideo() {
@@ -934,7 +954,7 @@ function drawVideo() {
     g.fillStyle = INK; g.fillText(text, x + (color ? size : 0), y);
     x += widths[i] + 2 * pad;
   });
-  const label = `Stop and save ${time((performance.now() - video.began) / 1000)}`;
+  const label = T("Stop and save {0}", time((performance.now() - video.began) / 1000));
   if (label !== video.text) $("record").textContent = video.text = label;
 }
 $("record").onclick = () => { if (video) stopVideo(); else if (B?.duration) startVideo(); };
@@ -945,15 +965,17 @@ document.addEventListener("visibilitychange", () => {
 
 /* ---------- running ---------- */
 
-let before = 0;
+let before = 0, frameTime = 0;
+const wantShot = (s) => s.guess ? on.guessed : on.shots;
 function frame(t) {
   const dt = Math.min(0.1, (t - before) / 1000);
   let ending = false;
-  before = t;
+  before = frameTime = t;
   if (playing) {
     now += dt * +$("speed").value; dirty = true;
     if (now >= B.duration) { now = B.duration; setPlaying(false); ending = true; }
   }
+  if (B && Shots.update(B.shots, now, +$("speed").value, t, playing, wantShot)) dirty = true;
   if (dirty && B) {
     dirty = false;
     drawMap(); drawTimeline(); drawScore(); drawPanel();
@@ -973,10 +995,10 @@ function replayClock(m) {
 $("clip").onclick = async (e) => {
   const button = e.currentTarget, id = B.id, at = replayClock(now), note = (t) => { if (B.id === id) $("clipnote").textContent = t; };
   button.disabled = true;
-  note(`Writing ${Math.round(B.replay.size / 1e6)} MB`);
+  note(T("Writing {0} MB", Math.round(B.replay.size / 1e6)));
   try {
     const made = await (await api(`/api/battle/${encodeURIComponent(id)}/clip?at=${at}`, { method: "POST", headers: { "X-Defilade-Viewer": "1" } })).json();
-    note(`Saved. In the game, open REPLAYS and pick the one from ${made.made.slice(11, 16)}. It should rush to ${time(at)} in about ${Math.max(1, Math.round(at / 60))} s.`);
+    note(T("Saved. In the game, open REPLAYS and pick the one from {0}. It should rush to {1} in about {2} s.", made.made.slice(11, 16), time(at), Math.max(1, Math.round(at / 60))));
   } catch (err) { note(err.message); }
   button.disabled = false;
 };

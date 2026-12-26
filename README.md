@@ -27,13 +27,14 @@ Biarkan jendela hitam kecilnya tetap terbuka selama aplikasi dipakai. Tutup jend
   tangan digital. Pilih **More info**, lalu **Run anyway**, hanya jika kamu mengunduhnya dari sini
   atau dari orang yang kamu percaya.
 
-Tampilan aplikasinya masih berbahasa Inggris, jadi nama tombol di bawah ini ditulis apa adanya.
+Tampilan aplikasi berbahasa Indonesia. Untuk bahasa Inggris, pilih **English** di dekat logo.
 
 ## Fitur
 
 - Putar ulang setiap prajurit, kendaraan, dan bangunan, lengkap dengan garis waktu.
 - Peta 2D dan 3D. Klik satu unit untuk mengikutinya.
-- Simbol militer **NATO** atau **Rusia**, dipilih di bagian **Show** pada peta. Tab **Key** menjelaskan artinya.
+- Animasi tembakan sesuai senjatanya: peluru, meriam tank, roket, rudal, drone, mortir, artileri, dan pesawat.
+- Simbol militer **NATO** atau **Rusia**, dipilih di bagian **Tampilkan** pada peta. Tab **Simbol** menjelaskan artinya.
 - Grafik tiket, prajurit, kendaraan, korban, dan suplai.
 - Rekam peta menjadi video MP4.
 - Pakai tangkapan layar dari game sebagai peta asli di bawah pertempuran.
@@ -55,7 +56,7 @@ Game membuat setiap peta dari sebuah seed dengan kode yang tidak dimiliki aplika
 gantinya, kamu bisa memakai tangkapan layar:
 
 1. Buka peta yang sama di Defilade, lalu perkecil tampilan sampai seluruh peta terlihat.
-2. Ambil tangkapan layar, lalu tambahkan lewat tab **Map** atau tempel dengan Ctrl + V.
+2. Ambil tangkapan layar, lalu tambahkan lewat tab **Peta** atau tempel dengan Ctrl + V.
 3. Klik letak setiap titik rebut pada gambar.
 
 Dua titik cukup jika peta dilihat tegak lurus dari atas. Empat titik atau lebih juga mengoreksi kamera yang
@@ -64,7 +65,7 @@ posisi, karena gambarnya dibentangkan datar.
 
 ## Video
 
-**Record video** memutar peta dari posisi saat ini dan menyimpannya sebagai MP4 ketika dihentikan (WebM
+**Rekam video** memutar peta dari posisi saat ini dan menyimpannya sebagai MP4 ketika dihentikan (WebM
 di browser yang tidak bisa merekam MP4). Biarkan halaman tetap terlihat selama merekam. Yang direkam
 adalah peta ini, bukan tampilan 3D di dalam game. Untuk itu, rekam layar saat game memutar replay.
 
@@ -73,13 +74,13 @@ adalah peta ini, bukan tampilan 3D di dalam game. Untuk itu, rekam layar saat ga
 Jika game merekam replay pertempuran itu (opsi RECORD REPLAYS), halaman menampilkan waktunya
 di jam replay game. Replay dicari di folder milik game; `--replays FOLDER` memakai folder lain.
 
-Game tidak bisa melompat ke tengah replay. **Make a clip from here** membuat file replay baru di folder yang
+Game tidak bisa melompat ke tengah replay. **Buat klip dari sini** membuat file replay baru di folder yang
 sama, seukuran aslinya, dan bagian sebelum momen yang dipilih diputar 60 kali lebih cepat. File
 aslinya hanya dibaca. **Fitur ini belum pernah dicoba di dalam game**, dan game mungkin menolak
 replay dari versi yang lebih lama.
 
 Game juga merekam pertempuran saat kamu menonton replay. Rekaman itu tidak masuk daftar maupun
-hitungan kemenangan; pilih **Replays you watched** untuk melihatnya.
+hitungan kemenangan; pilih **Replay yang ditonton** untuk melihatnya.
 
 ## Dari mana angkanya berasal
 
@@ -92,6 +93,10 @@ hitungan kemenangan; pilih **Replays you watched** untuk melihatnya.
 - Log mencatat seed peta, nama tempat, blok apartemen, rentang ketinggian, serta jumlah sungai,
   jembatan, bangunan, dan pohon, tetapi bukan letak sungai dan jalannya. Garis samar di peta
   adalah jejak kendaraan selama pertempuran.
+- **Tembakan:** log mencatat jenis senjata yang menghancurkan kendaraan, tetapi bukan unit mana yang menembak,
+  jadi yang ditampilkan adalah unit terdekat dari jenis itu. Untuk prajurit, dan kendaraan yang kena tetapi
+  selamat (kesehatannya turun), penembaknya hanya perkiraan, yaitu musuh bersenjata terdekat, ditandai garis
+  putus-putus. Tembakan yang meleset tidak tercatat, jadi tidak ditampilkan.
 - Tampilan AI membutuhkan catatan AI, yang hanya ada di sebagian pertempuran.
 
 ## Untuk pengembang
@@ -119,6 +124,8 @@ sekali, dari zip dengan salinan terlengkap.
 | `src/battle.rs` | Mengubah rekaman menjadi posisi, grafik, korban, dan kejadian |
 | `src/replay.rs` | Membaca dan memotong replay game |
 | `web/` | Halaman web, ditanam ke dalam program |
+| `web/language.js` | Bahasa Indonesia, termasuk kalimat dari log game |
+| `web/shots.js` | Mencari dan menggambar tembakan; tambahkan senjata baru di `WEAPON` |
 | `web/ground.js` | Mencocokkan gambar peta |
 | `web/scene.js` | Model dan tampilan 3D |
 | `web/symbols.js` | Simbol NATO APP-6; tambahkan unit baru di `SIGN_OF` |
@@ -210,6 +217,10 @@ list and the win count; choose "Replays you watched" to see them.
 - The log gives a map's seed, place names, apartment blocks, height range and how many
   rivers, bridges, buildings and trees it has, but not where those run. The faint roads on the map are the tracks vehicles
   left during the match.
+- Shots: the log names the kind of weapon that destroyed a vehicle, not which unit fired, so the
+  nearest one of that kind is shown firing. For soldiers, and vehicles that were hit but survived
+  (their health drops), the nearest armed enemy is a guess, marked with a dashed line. Misses are
+  not recorded and not shown.
 - The AI views need the AI's records, which only some battles have.
 
 Space plays and pauses, the arrow keys jump 10 seconds (with Shift, a minute), and clicking
@@ -223,4 +234,5 @@ a unit follows it. `#<battle>@<seconds>` in the address opens a moment.
 `web/` is the page, built into the program. `web/ground.js` lines up map pictures. `web/scene.js` holds the
 3D models and renderer. `web/symbols.js` draws the map symbols, which
 follow NATO APP-6; add new units to `SIGN_OF` there. `web/russian.js` draws the Russian set,
-chosen under Show on the map; add new units to `OF` there.
+chosen under Show on the map; add new units to `OF` there. `web/language.js` holds the Indonesian,
+which is the default; English can be picked near the logo. `web/shots.js` finds and draws the shots.

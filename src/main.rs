@@ -45,7 +45,7 @@ async fn main() {
     if let Err(e) = run().await {
         eprintln!("\n{e:#}");
         // Started with a double-click, the window would close before this could be read.
-        eprintln!("\nPress Enter to close.");
+        eprintln!("\nTekan Enter untuk menutup. / Press Enter to close.");
         let _ = std::io::stdin().read_line(&mut String::new());
         std::process::exit(1);
     }
@@ -79,14 +79,14 @@ async fn run() -> anyhow::Result<()> {
         paths.extend(default_folder());
     }
     if paths.is_empty() {
-        println!("No reports folder found. Drop report zips onto the page, or pass a folder.");
+        println!("Folder laporan tidak ditemukan. Seret file zip laporan ke halaman di browser.\nNo reports folder found. Drop report zips onto the page, or pass a folder.");
     }
 
     let Some((listener, port)) = listen(chosen).await? else {
-        println!("The viewer is already running.");
+        println!("Aplikasi sudah berjalan. / The viewer is already running.");
         return Ok(());
     };
-    println!("Reading your battle reports");
+    println!("Membaca laporan pertempuran / Reading your battle reports");
     let began = Instant::now();
     let library = Library::open(&paths, replays.clone());
     println!(
@@ -105,6 +105,8 @@ async fn run() -> anyhow::Result<()> {
         .route("/app.js", get(|| asset("text/javascript; charset=utf-8", include_str!("../web/app.js"))))
         .route("/symbols.js", get(|| asset("text/javascript; charset=utf-8", include_str!("../web/symbols.js"))))
         .route("/russian.js", get(|| asset("text/javascript; charset=utf-8", include_str!("../web/russian.js"))))
+        .route("/language.js", get(|| asset("text/javascript; charset=utf-8", include_str!("../web/language.js"))))
+        .route("/shots.js", get(|| asset("text/javascript; charset=utf-8", include_str!("../web/shots.js"))))
         .route("/scene.js", get(|| asset("text/javascript; charset=utf-8", include_str!("../web/scene.js"))))
         .route("/ground.js", get(|| asset("text/javascript; charset=utf-8", include_str!("../web/ground.js"))))
         .route("/yapplay.webp", get(|| asset("image/webp", include_bytes!("../web/yapplay.webp").as_slice())))
@@ -120,7 +122,7 @@ async fn run() -> anyhow::Result<()> {
         .with_state(app);
 
     let url = format!("http://localhost:{port}");
-    println!("\nThe viewer is at {url}\nKeep this window open while you use it. Close it to stop.");
+    println!("\nBuka / Open: {url}\n\nBiarkan jendela ini terbuka selama dipakai. Tutup untuk berhenti.\nKeep this window open while you use it. Close it to stop.");
     if browser {
         open_browser(&url);
     }
@@ -167,7 +169,7 @@ fn open_browser(url: &str) {
     #[cfg(all(unix, not(target_os = "macos")))]
     let done = std::process::Command::new("xdg-open").arg(url).spawn();
     if done.is_err() {
-        println!("Open {url} in your browser.");
+        println!("Buka {url} di browser. / Open {url} in your browser.");
     }
 }
 

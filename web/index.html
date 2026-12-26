@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,7 +11,8 @@
 <aside id="library">
   <header>
     <div id="banner"><button type="button" id="brand" aria-label="The Yapplay!, about this site"><img src="/yapplay.webp" width="720" height="264" alt=""></button>
-    <a href="https://discord.gg/bpPgWtpHnw" target="_blank" rel="noopener noreferrer">Join our Discord</a></div>
+    <a href="https://discord.gg/bpPgWtpHnw" target="_blank" rel="noopener noreferrer">Join our Discord</a>
+    <select id="language" aria-label="Language"><option value="id">Indonesia</option><option value="en">English</option></select></div>
     <h1>Defilade battle reports</h1>
     <p id="count"></p>
     <div class="row">
@@ -79,10 +80,12 @@
 </dialog>
 <input id="picturefile" type="file" accept="image/*" hidden>
 <div id="tip" hidden></div>
+<script src="/language.js"></script>
 <script src="/symbols.js"></script>
 <script src="/russian.js"></script>
 <script src="/scene.js"></script>
 <script src="/ground.js"></script>
+<script src="/shots.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

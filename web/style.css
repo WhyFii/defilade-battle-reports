@@ -64,7 +64,7 @@ table { border-collapse: collapse; width: 100%; } th { font-weight: 400; text-al
 #picture { border: 1px solid var(--line); border-radius: 3px; background: var(--paper); color: inherit; max-width: 96vw; max-height: 96vh; padding: 14px; } #picture::backdrop { background: rgba(35,40,31,.6); }
 #pictureplaces { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; } #picturecanvas { display: block; cursor: crosshair; } #picture .row { align-items: center; }
 a { color: var(--focus); }
-#banner { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+#banner { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 10px; } #language { padding: 2px 6px; }
 #brand { display: block; width: 150px; flex: none; padding: 0; border: 0; background: none; } #brand img, #about img { display: block; width: 100%; height: auto; border-radius: 3px; }
 #about { width: min(460px, 94vw); max-height: 94vh; border: 1px solid var(--line); border-radius: 3px; background: var(--paper); color: inherit; padding: 16px; } #about::backdrop { background: rgba(35,40,31,.6); }
 #about h2 { margin: 14px 0 6px; } #about p { margin-bottom: 9px; }
@@ -75,3 +75,6 @@ a { color: var(--focus); }
   main { order: -1; } #stage { flex: none; height: 60vh; }
   #library, #detail { border: 0; border-top: 1px solid var(--line); } #battles, #panel { max-height: 60vh; }
 }
+#search { flex: 1 1 45%; min-width: 0; } #result { flex: 1 1 55%; min-width: 0; } #library .row .button, #library .row button { white-space: nowrap; }
+.battle > div { gap: 8px; } .battle > div > span:first-child { white-space: normal; min-width: 0; } .battle > div > span:last-child { flex: none; }
+#battles { overflow-x: hidden; }
