@@ -75,12 +75,14 @@ let library = [];
 const resultOf = (b) => b.outcome?.you_won == null ? "none" : b.outcome.you_won ? "won" : "lost";
 const resultText = { won: T("Won"), lost: T("Lost"), none: T("No result") };
 
+/** The online version comes with a few battles to look at. They count as nobody's. */
+const isExample = (b) => b.id.startsWith("example_");
 function showLibrary(data) {
-  library = data.battles;
-  const real = library.filter((b) => !b.watched), won = real.filter((b) => resultOf(b) === "won").length, lost = real.filter((b) => resultOf(b) === "lost").length;
-  $("count").textContent = T("{0} battles in {1} reports: {2} won, {3} lost", real.length, data.reports, won, lost);
-  if (online) $("forget").hidden = !data.reports;
-  if (!library.length && online) $("count").textContent = T("No battles yet. Tap “Add zip” and pick a report. The game saves them on your PC, in the folder “Defilade reports” on the desktop; if you are on a phone, send one here first.");
+  library = [...data.battles.filter((b) => !isExample(b)), ...data.battles.filter(isExample)];
+  const real = library.filter((b) => !b.watched && !isExample(b)), reports = data.reports - library.some(isExample), won = real.filter((b) => resultOf(b) === "won").length, lost = real.filter((b) => resultOf(b) === "lost").length;
+  $("count").textContent = T("{0} battles in {1} reports: {2} won, {3} lost", real.length, reports, won, lost);
+  if (online) $("forget").hidden = !reports;
+  if (!reports && online) $("count").textContent = T("Try an example below, or tap “Add zip” and pick your own report. The game saves them on your PC, in the folder “Defilade reports” on the desktop; if you are on a phone, send one here first.");
   else if (!real.length) $("count").textContent = T("No battles yet. Defilade saves report zips to a folder named “Defilade reports” on your desktop. Add one here, or drop it on the page.");
   if (data.problems.length) notice(T("{0} files could not be read. First: {1}", data.problems.length, data.problems[0]));
   listBattles();
@@ -96,7 +98,10 @@ function listBattles() {
     const fits = want === "watched" ? b.watched : !b.watched && (!want || (want === "replay" ? b.has_replay : resultOf(b) === want));
     if (!fits || !words.every((w) => text.includes(w))) continue;
     const [date, clock] = h.started.split(" ");
-    if (date !== day) {
+    if (isExample(b)) {
+      if (day !== "examples") out.push(el("h3", { textContent: T("Examples") }));
+      day = "examples";
+    } else if (date !== day) {
       day = date;
       out.push(el("h3", { textContent: new Date(date + "T12:00").toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "long" }) }));
     }
@@ -1096,6 +1101,12 @@ goTo(location.hash.length > 1 ? "main" : "library");
 (async () => {
   try {
     showLibrary(await (await api("/api/library")).json());
+    if (online) {
+      const wait = !library.length || location.hash.startsWith("#example_"); // otherwise they may come in later
+      if (wait) notice(T("Loading the examples"));
+      const more = api("/api/examples").then((r) => r.json()).then(showLibrary).then(() => { if (wait) notice(""); });
+      if (wait) await more.catch(() => notice("")); else more.catch(() => {});
+    }
     if (location.hash.length > 1) fromAddress(); else if (library.length) location.replace("#" + (library.find((b) => !b.watched) || library[0]).id);
   } catch (e) { notice(e.message); }
 })();

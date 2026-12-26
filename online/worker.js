@@ -1,7 +1,7 @@
 "use strict";
 /* Runs the Rust reader (src/online.rs) away from the page, so that reading never freezes it.
    Reports are kept in this browser's own storage and are sent nowhere. */
-let rust = null, files = null, starting = null;
+let rust = null, files = null, starting = null, examples = null;
 const module = (async () => {
   const r = await fetch("viewer.wasm");
   if (!r.ok) throw new Error(`viewer.wasm ${r.status}`);
@@ -44,6 +44,7 @@ async function addZip(name, blob) {
 async function start() {
   rust = (await WebAssembly.instantiate(await module, {})).exports;
   if (!files) try { files = await store.all(); } catch { files = new Map(); } // private windows may have no storage
+  if (examples) await addZip("examples.zip", examples);
   for (const [name, blob] of files) try { await addZip(name, blob); } catch (e) { console.warn(name, e); }
 }
 const ready = () => starting ||= start().catch((e) => { starting = null; throw e; });
@@ -52,6 +53,11 @@ const work = {
   library: () => check(rust.list()),
   battle: (id) => { give(text(id)); return check(rust.battle()); },
   frames: (id) => { give(text(id)); return check(rust.frames()); },
+  /** Battles to look at before adding any. Asked for last, so that a slow download holds nothing up. */
+  async examples() {
+    if (!examples) { const r = await fetch("examples.zip"); if (r.ok) await addZip("examples.zip", examples = await r.blob()); }
+    return check(rust.list());
+  },
   async upload(name, blob) {
     if (files.has(name) && files.get(name).size === blob.size) return check(rust.list());
     const again = files.has(name);

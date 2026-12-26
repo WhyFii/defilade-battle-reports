@@ -25,6 +25,8 @@ Ada pertanyaan atau ide? Gabung ke [Discord The YapHub!](https://discord.gg/bpPg
 2. Tekan **Tambah zip**, lalu pilih file laporan Defilade.
 3. Pertempurannya langsung bisa diputar.
 
+Belum punya laporan? Tiga contoh pertempuran sudah tersedia di daftar.
+
 - **Di mana file zip-nya?** Game menyimpannya di PC, di folder `Defilade reports` di desktop. Untuk membukanya di
   HP, kirim dulu zip-nya ke HP, misalnya lewat Google Drive atau Discord.
 - **Apakah laporanku diunggah?** Tidak. Laporan dibaca oleh browser di perangkatmu sendiri dan disimpan di sana supaya
@@ -173,8 +175,8 @@ A project by The Yapplay!, unofficial and not made by the game's developers.
 
 ### Try it online
 
-Open **https://whyfii.github.io/defilade-battle-reports/** on a phone or a computer, press **Add zip** and pick a report. The
-game saves them on your PC, in the folder `Defilade reports` on the desktop; to use one on a phone, send it there first.
+Open **https://whyfii.github.io/defilade-battle-reports/** on a phone or a computer, press **Add zip** and pick a report, or try one of the
+three examples. The game saves them on your PC, in the folder `Defilade reports` on the desktop; to use one on a phone, send it there first.
 Reports are read and kept by your own browser and are not uploaded anywhere. Pick English near the logo.
 Making clips of the game's replays needs the Windows program.
 
