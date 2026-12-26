@@ -14,6 +14,12 @@ const ID = {
   "No battles yet. Defilade saves report zips to a folder named “Defilade reports” on your desktop. Add one here, or drop it on the page.": "Belum ada pertempuran. Defilade menyimpan zip laporan di folder “Defilade reports” di desktop. Tambahkan di sini, atau seret ke halaman ini.",
   "{0} files could not be read. First: {1}": "{0} file tidak bisa dibaca. Yang pertama: {1}", "No battle matches.": "Tidak ada pertempuran yang cocok.",
   "No battles yet. Drop a report zip anywhere on this page.": "Belum ada pertempuran. Seret zip laporan ke mana saja di halaman ini.", "Reading {0}": "Membaca {0}",
+  "Remove all": "Hapus semua", Sections: "Bagian", Battles: "Pertempuran", Details: "Rincian",
+  "No battles yet. Tap “Add zip” and pick a report. The game saves them on your PC, in the folder “Defilade reports” on the desktop; if you are on a phone, send one here first.": "Belum ada pertempuran. Ketuk “Tambah zip” lalu pilih laporan. Game menyimpannya di PC, di folder “Defilade reports” di desktop. Untuk HP, kirim dulu zip-nya ke sini, misalnya lewat Google Drive atau Discord.",
+  "The report is open, but this browser has no room to keep it. Add it again next time.": "Laporan terbuka, tetapi browser ini tidak bisa menyimpannya. Tambahkan lagi lain kali.",
+  "Remove every report kept in this browser? The files themselves stay where they are.": "Hapus semua laporan yang tersimpan di browser ini? File zip aslinya tidak terhapus.",
+  "This report is too large or damaged to open here.": "Laporan ini terlalu besar atau rusak, jadi tidak bisa dibuka di sini.", "The report reader did not start. Reload the page.": "Pembaca laporan gagal dimulai. Muat ulang halaman.",
+  "One finger moves, two fingers zoom, turn and tilt": "Satu jari menggeser, dua jari memperbesar dan memutar",
   // a battle
   "Pick a battle": "Pilih pertempuran", "Battle map": "Peta pertempuran", "Opening the battle": "Membuka pertempuran",
   "This match ended before the battle began, so there is nothing to replay.": "Pertandingan ini berakhir sebelum pertempuran dimulai, jadi tidak ada yang bisa diputar.",
@@ -69,7 +75,7 @@ const ID = {
   // about
   "About this site": "Tentang situs ini", "Defilade battle reports is a project by": "Defilade battle reports adalah proyek dari",
   "for the Defilade community. Add the report zip the game saves, and watch the battle again on a 2D or 3D map, follow any unit, see where it was won or lost, and save it as a video.": "untuk komunitas Defilade. Tambahkan zip laporan yang disimpan game, lalu tonton ulang pertempurannya di peta 2D atau 3D, ikuti unit mana pun, lihat di mana pertempuran dimenangkan, dan simpan sebagai video.",
-  "Your reports are opened on this computer and are not uploaded anywhere.": "Laporanmu dibuka di komputer ini dan tidak diunggah ke mana pun.", "Questions, ideas or a report that will not open?": "Ada pertanyaan, ide, atau laporan yang tidak bisa dibuka?", "Join The YapHub! on Discord": "Gabung The YapHub! di Discord",
+  "Your reports are opened and kept in this browser only. They are not uploaded anywhere.": "Laporanmu hanya dibuka dan disimpan di browser ini. Tidak ada yang diunggah ke mana pun.", "Your reports are opened on this computer and are not uploaded anywhere.": "Laporanmu dibuka di komputer ini dan tidak diunggah ke mana pun.", "Questions, ideas or a report that will not open?": "Ada pertanyaan, ide, atau laporan yang tidak bisa dibuka?", "Join The YapHub! on Discord": "Gabung The YapHub! di Discord",
   "Map symbols follow NATO APP-6 or, if you choose them, Russian Army signs. The 3D models are this site's own, not the game's.": "Simbol peta mengikuti NATO APP-6 atau, jika kamu pilih, simbol militer Rusia. Model 3D dibuat khusus untuk situs ini, bukan dari game.",
   "This is an unofficial fan project. Defilade and its name belong to their owners.": "Ini proyek penggemar yang tidak resmi. Defilade dan namanya adalah hak pemiliknya.", Close: "Tutup",
   // from the server

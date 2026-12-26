@@ -1,8 +1,3 @@
-mod battle;
-mod library;
-mod log;
-mod replay;
-
 use axum::{
     body::Bytes,
     extract::{DefaultBodyLimit, Path, Query, State},
@@ -13,8 +8,9 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use battle::Battle;
-use library::{Library, Source};
+use defilade_viewer::battle::Battle;
+use defilade_viewer::library::{Library, Source};
+use defilade_viewer::replay;
 use serde::Deserialize;
 use serde_json::json;
 use std::io::{Read, Write};
@@ -211,7 +207,7 @@ fn fail(code: StatusCode, why: impl ToString) -> Response {
 }
 
 fn listing(lib: &Library) -> Response {
-    Json(json!({ "battles": lib.items(), "reports": lib.reports(), "problems": lib.problems })).into_response()
+    Json(lib.listing()).into_response()
 }
 
 async fn list(State(app): State<Shared>) -> Response {
@@ -233,7 +229,8 @@ async fn replace(app: Shared, make: impl FnOnce(&App) -> Library + Send + 'stati
 async fn rescan(State(app): State<Shared>) -> Response {
     replace(app, |app| {
         let uploads = app.library.read().unwrap().uploads();
-        uploads.into_iter().fold(Library::open(&app.paths, app.replays.clone()), |lib, u| lib.with(u))
+        let lib = Library::open(&app.paths, app.replays.clone());
+        if uploads.is_empty() { lib } else { lib.with(uploads) }
     })
     .await
 }
@@ -248,7 +245,7 @@ async fn upload(State(app): State<Shared>, Query(q): Query<UploadName>, body: By
         return fail(StatusCode::BAD_REQUEST, format!("{} is not a zip file", q.name));
     }
     let source = Source::Memory(q.name, Arc::from(&body[..]));
-    replace(app, |app| app.library.read().unwrap().with(source)).await
+    replace(app, |app| app.library.read().unwrap().with(vec![source])).await
 }
 
 async fn open(app: Shared, id: String) -> Result<Arc<Battle>, Response> {

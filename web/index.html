@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Defilade battle reports</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='1' y='4' width='14' height='9' fill='%231f5fbf'/><path d='M1 4l14 9M15 4L1 13' stroke='white' stroke-width='1.5'/></svg>">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="style.css">
+<!-- online head -->
 </head>
 <body>
+<nav id="places" aria-label="Sections"><button type="button" data-place="library">Battles</button><button type="button" data-place="main">Map</button><button type="button" data-place="detail">Details</button></nav>
 <aside id="library">
   <header>
-    <div id="banner"><button type="button" id="brand" aria-label="The Yapplay!, about this site"><img src="/yapplay.webp" width="720" height="264" alt=""></button>
+    <div id="banner"><button type="button" id="brand" aria-label="The Yapplay!, about this site"><img src="yapplay.webp" width="720" height="264" alt=""></button>
     <a href="https://discord.gg/bpPgWtpHnw" target="_blank" rel="noopener noreferrer">Join our Discord</a>
     <select id="language" aria-label="Language"><option value="id">Indonesia</option><option value="en">English</option></select></div>
     <h1>Defilade battle reports</h1>
@@ -23,8 +25,9 @@
       </select>
     </div>
     <div class="row">
-      <label class="button">Add zip<input id="file" type="file" accept=".zip" multiple hidden></label>
+      <label class="button">Add zip<input id="file" type="file" accept=".zip,application/zip,application/x-zip-compressed" multiple hidden></label>
       <button id="rescan" type="button">Rescan folder</button>
+      <button id="forget" type="button" hidden>Remove all</button>
       <button id="aboutopen" type="button">About</button>
     </div>
   </header>
@@ -44,7 +47,7 @@
   <section id="transport">
     <button id="play" type="button">Play</button>
     <output id="clock">0:00</output>
-    <label>Speed <select id="speed"><option value="1">1×</option><option value="5">5×</option><option value="10" selected>10×</option><option value="30">30×</option><option value="60">60×</option><option value="120">120×</option></select></label>
+    <label id="speedlabel"><span>Speed </span><select id="speed"><option value="1">1×</option><option value="5">5×</option><option value="10" selected>10×</option><option value="30">30×</option><option value="60">60×</option><option value="120">120×</option></select></label>
     <button id="record" type="button">Record video</button>
     <div id="metrics" role="group" aria-label="Chart"></div>
   </section>
@@ -62,10 +65,10 @@
   <div id="panel"></div>
 </aside>
 <dialog id="about" aria-labelledby="abouttitle">
-  <img src="/yapplay.webp" width="720" height="264" alt="The Yapplay!">
+  <img src="yapplay.webp" width="720" height="264" alt="The Yapplay!">
   <h2 id="abouttitle">About this site</h2>
   <p>Defilade battle reports is a project by <strong>The Yapplay!</strong> for the Defilade community. Add the report zip the game saves, and watch the battle again on a 2D or 3D map, follow any unit, see where it was won or lost, and save it as a video.</p>
-  <p>Your reports are opened on this computer and are not uploaded anywhere.</p>
+  <p id="private">Your reports are opened on this computer and are not uploaded anywhere.</p>
   <p>Questions, ideas or a report that will not open? <a href="https://discord.gg/bpPgWtpHnw" target="_blank" rel="noopener noreferrer">Join The YapHub! on Discord</a>.</p>
   <p>Map symbols follow NATO APP-6 or, if you choose them, Russian Army signs. The 3D models are this site's own, not the game's.</p>
   <p class="soft">This is an unofficial fan project. Defilade and its name belong to their owners.</p>
@@ -80,12 +83,13 @@
 </dialog>
 <input id="picturefile" type="file" accept="image/*" hidden>
 <div id="tip" hidden></div>
-<script src="/language.js"></script>
-<script src="/symbols.js"></script>
-<script src="/russian.js"></script>
-<script src="/scene.js"></script>
-<script src="/ground.js"></script>
-<script src="/shots.js"></script>
-<script src="/app.js"></script>
+<script src="language.js"></script>
+<script src="symbols.js"></script>
+<script src="russian.js"></script>
+<script src="scene.js"></script>
+<script src="ground.js"></script>
+<script src="shots.js"></script>
+<!-- online script -->
+<script src="app.js"></script>
 </body>
 </html>

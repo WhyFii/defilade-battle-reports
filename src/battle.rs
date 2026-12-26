@@ -338,7 +338,9 @@ pub fn build(recording: &str, matched: Option<&log::Match>) -> Result<Battle> {
             losses.push(Loss { m: e.m, side, vehicle: true, x, z });
         }
     }
-    losses.sort_by(|a, b| a.m.total_cmp(&b.m));
+    losses.sort_by(|a, b| {
+        a.m.total_cmp(&b.m).then(a.side.cmp(&b.side)).then(a.x.total_cmp(&b.x)).then(a.z.total_cmp(&b.z))
+    });
     events.sort_by(|a, b| a.m.total_cmp(&b.m));
 
     Ok(Battle {

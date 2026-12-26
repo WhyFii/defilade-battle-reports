@@ -20,15 +20,7 @@ New-Item -ItemType Directory -Force $folder | Out-Null
 Copy-Item $exe "$folder\DefiladeViewer.exe"
 Copy-Item 'package\README.txt' $folder
 
-# The libraries inside ask for their licences to come along.
-$text = New-Object Text.StringBuilder
-[void]$text.AppendLine('DefiladeViewer contains these open source libraries.')
-foreach ($p in $meta.packages | Where-Object { $_.source } | Sort-Object name) {
-    [void]$text.AppendLine("`r`n==== $($p.name) $($p.version): $($p.license)  $($p.repository)")
-    Get-ChildItem (Split-Path $p.manifest_path) -File | Where-Object { $_.Name -match '^(licen[sc]e|copying|notice|unlicense)' } |
-        ForEach-Object { [void]$text.AppendLine([IO.File]::ReadAllText($_.FullName)) }
-}
-[IO.File]::WriteAllText((Join-Path $PSScriptRoot "$folder\LICENSES.txt"), $text.ToString())
+& .\licenses.ps1 -Platform x86_64-pc-windows-gnu -Out "$folder\LICENSES.txt"
 
 $version = ($meta.packages | Where-Object { $_.name -eq 'defilade-viewer' }).version
 $zip = "dist\DefiladeViewer-$version-windows.zip"

@@ -8,11 +8,32 @@ tidak diunggah ke mana pun dan tidak pernah diubah.
 
 Proyek dari **The Yapplay!**. Ini proyek penggemar, tidak resmi, dan bukan buatan pengembang game.
 
-### [⬇ Unduh untuk Windows](https://github.com/WhyFii/defilade-battle-reports/releases/latest)
+### [▶ Coba online](https://whyfii.github.io/defilade-battle-reports/) · [⬇ Unduh untuk Windows](https://github.com/WhyFii/defilade-battle-reports/releases/latest)
+
+| | Online | Windows |
+|---|---|---|
+| Perangkat | HP Android, iPhone, atau PC | PC Windows |
+| Memasang | Tidak perlu | Tidak perlu, cukup ekstrak |
+| Membuka laporan | Pilih file zip | Folder laporan dibaca otomatis |
+| Klip replay game | Tidak ada | Ada |
 
 Ada pertanyaan atau ide? Gabung ke [Discord The YapHub!](https://discord.gg/bpPgWtpHnw).
 
-## Cara pakai
+## Coba online
+
+1. Buka **https://whyfii.github.io/defilade-battle-reports/** di HP atau PC.
+2. Tekan **Tambah zip**, lalu pilih file laporan Defilade.
+3. Pertempurannya langsung bisa diputar.
+
+- **Di mana file zip-nya?** Game menyimpannya di PC, di folder `Defilade reports` di desktop. Untuk membukanya di
+  HP, kirim dulu zip-nya ke HP, misalnya lewat Google Drive atau Discord.
+- **Apakah laporanku diunggah?** Tidak. Laporan dibaca oleh browser di perangkatmu sendiri dan disimpan di sana supaya
+  tidak perlu dipilih ulang. Tombol **Hapus semua** menghapusnya.
+- **Di HP:** satu jari untuk menggeser, dua jari untuk memperbesar dan memutar tampilan 3D.
+- **Seperti aplikasi:** pilih **Tambahkan ke layar utama** di menu browser. Setelah dibuka sekali, halamannya juga
+  bisa dipakai tanpa internet.
+
+## Cara pakai di Windows
 
 1. Unduh file zip Windows dari halaman [Releases](https://github.com/WhyFii/defilade-battle-reports/releases/latest), lalu ekstrak.
 2. Klik dua kali `DefiladeViewer.exe`. Tidak perlu instalasi.
@@ -115,6 +136,9 @@ disimpan di memori sampai server berhenti.
 Laporan dari satu sesi berisi file yang sama berulang kali. Setiap pertempuran hanya ditampilkan
 sekali, dari zip dengan salinan terlengkap.
 
+Versi online memakai kode Rust yang sama, dikompilasi ke WebAssembly. `online.sh` membuatnya di `dist/online` (butuh
+`rustup target add wasm32-unknown-unknown`). GitHub Actions menjalankannya dan memperbarui situs setiap kali ada push ke `main`.
+
 `package.ps1` membuat unduhan untuk pemain di folder `dist`. Skrip ini membutuhkan `windres`, bagian dari MinGW-w64.
 
 | Berkas | Isi |
@@ -123,7 +147,9 @@ sekali, dari zip dengan salinan terlengkap.
 | `src/log.rs` | Membaca log permainan |
 | `src/battle.rs` | Mengubah rekaman menjadi posisi, grafik, korban, dan kejadian |
 | `src/replay.rs` | Membaca dan memotong replay game |
+| `src/online.rs` | Pintu masuk untuk versi online |
 | `web/` | Halaman web, ditanam ke dalam program |
+| `online/` | Bagian yang hanya ada di versi online: penyimpanan, worker, dan mode tanpa internet |
 | `web/language.js` | Bahasa Indonesia, termasuk kalimat dari log game |
 | `web/shots.js` | Mencari dan menggambar tembakan; tambahkan senjata baru di `WEAPON` |
 | `web/ground.js` | Mencocokkan gambar peta |
@@ -145,7 +171,14 @@ never changes a report.
 
 A project by The Yapplay!, unofficial and not made by the game's developers.
 
-### For players
+### Try it online
+
+Open **https://whyfii.github.io/defilade-battle-reports/** on a phone or a computer, press **Add zip** and pick a report. The
+game saves them on your PC, in the folder `Defilade reports` on the desktop; to use one on a phone, send it there first.
+Reports are read and kept by your own browser and are not uploaded anywhere. Pick English near the logo.
+Making clips of the game's replays needs the Windows program.
+
+### For players on Windows
 
 Download the Windows zip from [Releases](https://github.com/WhyFii/defilade-battle-reports/releases/latest), unzip it and double-click `DefiladeViewer.exe`. The
 browser opens with the battles found on the desktop.
@@ -165,6 +198,10 @@ server stops.
 
 Reports saved in one session repeat each other's files. Each battle is listed
 once, from the zip with the fullest copy.
+
+The online version is the same Rust code compiled to WebAssembly: `online.sh` builds it into `dist/online` (it needs
+`rustup target add wasm32-unknown-unknown`), and GitHub Actions publishes it on every push to `main`. `src/online.rs` is its
+way in, and `online/` holds what only it has: storage, a worker and the offline mode.
 
 `package.ps1` builds the download for players into `dist`. It needs `windres`, which comes
 with MinGW-w64.

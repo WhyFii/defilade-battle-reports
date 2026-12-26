@@ -5,7 +5,7 @@
   color: var(--ink); background: var(--paper);
 }
 * { box-sizing: border-box; }
-body { margin: 0; height: 100vh; display: grid; grid-template-columns: 290px minmax(0, 1fr) 330px; overflow: hidden; }
+body { margin: 0; height: 100vh; height: 100dvh; display: grid; grid-template-columns: 290px minmax(0, 1fr) 330px; overflow: hidden; }
 h1, h2, p { margin: 0; }
 h1 { font-size: 18px; } h2 { font-size: 20px; font-weight: 600; }
 button, select, input, .button { font: inherit; color: inherit; background: var(--sheet); border: 1px solid var(--line); border-radius: 3px; padding: 4px 9px; }
@@ -31,11 +31,14 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 #title { padding: 10px 14px; }
 #stage { position: relative; flex: 1; min-height: 200px; border-block: 1px solid var(--line); background: #d8d6c8; }
 #map3d { position: absolute; inset: 0; width: 100%; height: 100%; } #map3d[hidden] { display: none; }
-#hint { position: absolute; left: 10px; bottom: 10px; background: var(--sheet); border: 1px solid var(--line); border-radius: 3px; padding: 3px 9px; color: var(--soft); } #hint[hidden] { display: none; }
+#hint { position: absolute; left: 10px; max-width: calc(100% - 20px); bottom: 10px; background: var(--sheet); border: 1px solid var(--line); border-radius: 3px; padding: 3px 9px; color: var(--soft); } #hint[hidden] { display: none; }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 #map.drag { cursor: grabbing; }
 #layers { position: absolute; top: 10px; left: 10px; margin: 0; padding: 4px 10px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--sheet); }
 #layers legend { padding: 0; float: left; width: 100%; color: var(--soft); }
+#layers legend button { border: 0; background: none; padding: 2px 0; width: 100%; text-align: left; color: inherit; } #layers legend button::after { content: " ▴"; } #layers.closed legend button::after { content: " ▾"; }
+#layers.closed > label { display: none; } #layers.closed { padding-bottom: 4px; }
+#places { display: none; }
 #layers label { display: block; clear: both; cursor: pointer; }
 #layers .choice { margin-top: 6px; } #layers select { padding: 2px 6px; }
 #zoom { position: absolute; top: 10px; right: 10px; display: flex; gap: 4px; }
@@ -71,9 +74,24 @@ a { color: var(--focus); }
 #tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--paper); padding: 5px 9px; border-radius: 3px; white-space: pre-line; z-index: 9; max-width: 280px; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 1050px) {
-  body { height: auto; overflow: auto; grid-template-columns: minmax(0, 1fr); }
-  main { order: -1; } #stage { flex: none; height: 60vh; }
-  #library, #detail { border: 0; border-top: 1px solid var(--line); } #battles, #panel { max-height: 60vh; }
+  /* One section at a time. The others stay laid out behind it, so the map keeps its size. */
+  body { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  #library, main, #detail { grid-area: 1 / 1; border: 0; visibility: hidden; }
+  body[data-place=library] #library, body[data-place=main] main, body[data-place=detail] #detail { visibility: visible; }
+  #places { display: grid; grid-template-columns: repeat(3, 1fr); grid-row: 2; border-top: 1px solid var(--line); background: var(--sheet); padding-bottom: env(safe-area-inset-bottom); }
+  #places button { border: 0; border-radius: 0; min-height: 50px; font-size: 16px; background: none; } #places button[aria-current=true] { background: var(--ink); color: var(--paper); }
+  button, select, input[type=search], .button { min-height: 40px; } input[type=search], select { font-size: 16px; }
+  .button { display: flex; align-items: center; } #brand { min-height: 0; }
+  #layers label { padding: 5px 0; } #layers input, .filters input { width: 18px; height: 18px; vertical-align: -4px; } .filters label { padding: 4px 0; }
+  #layers { max-height: calc(100% - 20px); overflow-y: auto; }
+  #zoom button { min-width: 42px; }
+  .battle { padding: 10px 14px; } .event { padding: 9px 14px; }
+}
+@media (max-width: 600px) {
+  #title { padding: 8px 12px; } #title h2 { font-size: 17px; } #title p { font-size: 13px; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #transport { gap: 8px; padding: 8px 10px; } #speedlabel span { display: none; } #clock { min-width: 0; flex: 1; font-size: 16px; white-space: nowrap; }
+  #metrics { flex-wrap: nowrap; overflow-x: auto; width: 100%; margin: 0; scrollbar-width: none; } #metrics button { flex: none; }
+  #timeline { height: 150px; } #layers { max-width: calc(100% - 20px); } #zoom { flex-direction: column; }
 }
 #search { flex: 1 1 45%; min-width: 0; } #result { flex: 1 1 55%; min-width: 0; } #library .row .button, #library .row button { white-space: nowrap; }
 .battle > div { gap: 8px; } .battle > div > span:first-child { white-space: normal; min-width: 0; } .battle > div > span:last-child { flex: none; }

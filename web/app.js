@@ -34,8 +34,10 @@ const lastAt = (list, v, get = (x) => x) => {
 const count = (n, one) => `${n} ${T(one)}${n === 1 || language === "id" ? "" : "s"}`;
 const notice = (text) => { $("notice").textContent = text; };
 
+/** The online version answers from inside the browser; see online/online.js. */
+const online = typeof Online !== "undefined";
 async function api(url, options) {
-  const r = await fetch(url, options).catch((e) => { throw new Error(T(e.message)); });
+  const r = await (online ? Online.ask(url, options) : fetch(url, options)).catch((e) => { throw new Error(tellError(e.message)); });
   if (!r.ok) throw new Error(tellError((await r.json().catch(() => ({}))).error || "") || T("The viewer answered {0}", r.status));
   return r;
 }
@@ -49,6 +51,24 @@ $("language").onchange = (e) => {
   location.reload();
 };
 
+/* On a narrow screen one section shows at a time. */
+function goTo(place) {
+  document.body.dataset.place = place;
+  for (const b of $("places").children) b.setAttribute("aria-current", b.dataset.place === place);
+}
+$("places").onclick = (e) => { if (e.target.dataset.place) goTo(e.target.dataset.place); };
+const narrow = matchMedia("(max-width: 1050px)");
+
+if (online) {
+  $("rescan").hidden = true;
+  $("result").querySelector("[value=replay]").remove();
+  $("private").textContent = T("Your reports are opened and kept in this browser only. They are not uploaded anywhere.");
+  $("forget").onclick = async () => {
+    if (!confirm(T("Remove every report kept in this browser? The files themselves stay where they are."))) return;
+    try { await api("/api/forget"); location.replace(location.pathname); } catch (e) { notice(e.message); }
+  };
+}
+
 /* ---------- library ---------- */
 
 let library = [];
@@ -59,7 +79,9 @@ function showLibrary(data) {
   library = data.battles;
   const real = library.filter((b) => !b.watched), won = real.filter((b) => resultOf(b) === "won").length, lost = real.filter((b) => resultOf(b) === "lost").length;
   $("count").textContent = T("{0} battles in {1} reports: {2} won, {3} lost", real.length, data.reports, won, lost);
-  if (!real.length) $("count").textContent = T("No battles yet. Defilade saves report zips to a folder named “Defilade reports” on your desktop. Add one here, or drop it on the page.");
+  if (online) $("forget").hidden = !data.reports;
+  if (!library.length && online) $("count").textContent = T("No battles yet. Tap “Add zip” and pick a report. The game saves them on your PC, in the folder “Defilade reports” on the desktop; if you are on a phone, send one here first.");
+  else if (!real.length) $("count").textContent = T("No battles yet. Defilade saves report zips to a folder named “Defilade reports” on your desktop. Add one here, or drop it on the page.");
   if (data.problems.length) notice(T("{0} files could not be read. First: {1}", data.problems.length, data.problems[0]));
   listBattles();
 }
@@ -80,24 +102,28 @@ function listBattles() {
     }
     const sides = el("span");
     h.sides.forEach((s, i) => sides.append(i ? T(" v ") : "", chip(s), nice(s.name)));
-    const row = el("button", { type: "button", className: "battle", onclick: () => { location.hash = b.id; } },
+    const row = el("button", { type: "button", className: "battle", onclick: () => { location.hash = b.id; goTo("main"); } },
       el("div", {}, sides, el("span", { textContent: resultText[resultOf(b)] })),
       el("div", { className: "soft" }, `${clock?.slice(0, 5) ?? ""}  ${nice(h.style)}`, el("span", { textContent: b.duration ? time(b.duration) : "" })));
     row.dataset.id = b.id;
     row.setAttribute("aria-current", b.id === B?.id);
     out.push(row);
   }
-  $("battles").replaceChildren(...(out.length ? out : [el("p", { className: "block soft", textContent: T(library.length ? "No battle matches." : "No battles yet. Drop a report zip anywhere on this page.") })]));
+  $("battles").replaceChildren(...(out.length ? out : [el("p", { className: "block soft", textContent: library.length ? T("No battle matches.") : online ? "" : T("No battles yet. Drop a report zip anywhere on this page.") })]));
 }
 
 async function addFiles(files) {
+  const had = new Set(library.map((b) => b.id));
   for (const f of files) {
     notice(T("Reading {0}", f.name));
     try {
       showLibrary(await (await api(`/api/upload?name=${encodeURIComponent(f.name)}`, { method: "POST", body: f })).json());
-      notice("");
+      notice(online && Online.warning ? T("The report is open, but this browser has no room to keep it. Add it again next time.") : "");
     } catch (e) { notice(e.message); return; }
   }
+  // Show what just came in, when it is plain which that is.
+  const fresh = library.filter((b) => !had.has(b.id) && !b.watched);
+  if (online && fresh.length) { location.hash = fresh[0].id; if (fresh.length === 1) goTo("main"); }
 }
 
 /* ---------- a battle ---------- */
@@ -180,10 +206,13 @@ const LAYERS = [
   ["plan", "AI orders", true, () => B.minds.length], ["guess", "Where the AI thinks you are", false, () => B.minds.length],
 ];
 const on = Object.fromEntries(LAYERS.map((l) => [l[0], l[2]]));
+let folded = narrow.matches;
 function buildLayers() {
   const pick = el("select", { onchange: () => setSymbols(pick.value) }, el("option", { value: "nato", textContent: "NATO" }), el("option", { value: "russian", textContent: T("Russian") }));
   pick.value = symbols;
-  $("layers").replaceChildren(el("legend", { textContent: T("Show") }), ...LAYERS.filter((l) => !l[3] || l[3]()).map(([key, text]) => {
+  const fold = el("button", { type: "button", textContent: T("Show"), onclick: () => { folded = !folded; $("layers").classList.toggle("closed", folded); fold.setAttribute("aria-expanded", !folded); } });
+  fold.setAttribute("aria-expanded", !folded); $("layers").classList.toggle("closed", folded);
+  $("layers").replaceChildren(el("legend", {}, fold), ...LAYERS.filter((l) => !l[3] || l[3]()).map(([key, text]) => {
     const box = el("input", { type: "checkbox", checked: on[key], onchange: () => { on[key] = box.checked; dirty = true; } });
     return el("label", {}, box, " " + T(text));
   }), el("label", { className: "choice" }, T("Symbols "), pick));
@@ -433,8 +462,10 @@ function speck(x, y, r, { foe, color }) {
   else ctx.rect(x - r * 1.2, y - r * 0.85, r * 2.4, r * 1.7);
   ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 0.7; ctx.strokeStyle = PAPER; ctx.stroke();
 }
+/** Smaller symbols on a phone, where the whole map is a few centimetres wide. */
+const crowding = () => map.clientWidth < 600 ? 0.72 : 1;
 function drawBuilding(u) {
-  const base = u.type === BASE, h = Math.min(20, (base ? 13 : 11) + view.s * 2), [x, y] = signPlace(u, h);
+  const base = u.type === BASE, h = Math.min(20, ((base ? 13 : 11) + view.s * 2) * crowding()), [x, y] = signPlace(u, h);
   drawMark(ctx, x, y, h, markOf(nameOf(u)), { ...look(u), planned: !u.flag, building: !base, staff: base });
   if (view.s > 0.8) label(nice(nameOf(u)), x, view.deep ? y - h - 6 : y + h + 8);
 }
@@ -451,7 +482,7 @@ function drawMan(u) {
 function drawVehicle(u) {
   const name = nameOf(u), lost = u.flag === DOWN, truck = name === "TRUCK";
   if (truck && view.s < 1.5 && !lost) return view.deep ? undefined : speck(...toScreen(u.x, u.z), 2.6, look(u));
-  const h = Math.min(truck ? 16 : 22, (truck ? 8 : 12) + view.s * 3), [x, y] = signPlace(u, h);
+  const h = Math.min(truck ? 16 : 22, ((truck ? 8 : 12) + view.s * 3) * crowding()), [x, y] = signPlace(u, h);
   drawMark(ctx, x, y, h, markOf(name), { ...look(u), lost });
   if (view.s > (truck ? 3 : 0.8) && !lost) label(unitName(name), x, y - h - 3);
 }
@@ -504,8 +535,8 @@ function describe(u) {
   if (language === "id") return `${unitName(n)} ${side}\n${state}`;
   return `${side} ${u.cls === VEHICLE ? n : n.toLowerCase()}\n${state}`;
 }
-function unitAt(px, py) {
-  let best = null, reach = 12;
+function unitAt(px, py, reach = 12) {
+  let best = null;
   for (const u of shown) {
     if (!on[["men", "veh", "str"][u.cls]]) continue;
     const [x, y] = toScreen(u.x, u.z, view.deep && u.body ? (u.body.y + u.body.top) / 2 : 0), dist = Math.hypot(x - px, y - py);
@@ -550,12 +581,43 @@ function setDeep(yes) {
   if (view.whole) fit();
   buildLayers(); dirty = true;
 }
+if (matchMedia("(pointer: coarse)").matches) $("hint").textContent = T("One finger moves, two fingers zoom, turn and tilt");
 $("deep").onclick = () => setDeep(!view.deep);
 map.oncontextmenu = (e) => { if (view.deep) e.preventDefault(); };
-let drag = null;
-map.onpointerdown = (e) => { if (B) { drag = { x: e.clientX, y: e.clientY, px: e.offsetX, py: e.offsetY, turn: view.deep && (e.button === 2 || e.shiftKey), main: e.button === 0, moved: false }; map.setPointerCapture(e.pointerId); } };
+let drag = null, pinch = null;
+const fingers = new Map();
+/** Two fingers: how far apart, at what angle, and around which spot. */
+function spread() {
+  const [a, b] = [...fingers.values()], r = map.getBoundingClientRect();
+  return { far: Math.max(20, Math.hypot(b[0] - a[0], b[1] - a[1])), angle: Math.atan2(b[1] - a[1], b[0] - a[0]), x: (a[0] + b[0]) / 2 - r.left, y: (a[1] + b[1]) / 2 - r.top };
+}
+function movePinch() {
+  const p = pinch, q = pinch = spread(), turn = Math.atan2(Math.sin(q.angle - p.angle), Math.cos(q.angle - p.angle));
+  picked = 0;
+  zoomAt(q.far / p.far, q.x, q.y);
+  if (view.deep) turnView(turn, (q.y - p.y) * 0.005);
+  else slide(toWorld(p.x, p.y), toWorld(q.x, q.y));
+}
+function endTouch(e) {
+  fingers.delete(e.pointerId);
+  if (pinch) { pinch = null; drag = null; return true; } // the finger left behind should not pull the map
+}
+map.onpointerdown = (e) => {
+  if (!B) return;
+  map.setPointerCapture(e.pointerId);
+  if (e.pointerType === "touch") {
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (fingers.size > 1) { drag = null; tip(); pinch = fingers.size === 2 ? spread() : null; return; }
+  }
+  drag = { x: e.clientX, y: e.clientY, px: e.offsetX, py: e.offsetY, turn: view.deep && (e.button === 2 || e.shiftKey), main: e.button === 0, moved: false };
+};
 map.onpointermove = (e) => {
   if (!B) return;
+  if (fingers.has(e.pointerId)) {
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch) return movePinch();
+    if (!drag) return;
+  }
   if (drag) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.hypot(dx, dy) > 4 && !drag.moved) { drag.moved = true; if (!drag.turn) { view.whole = false; picked = 0; } map.classList.add("drag"); tip(); }
@@ -571,10 +633,11 @@ map.onpointermove = (e) => {
   tip(u && describe(u), e);
 };
 map.onpointerup = (e) => {
-  if (drag?.main && !drag.moved) { view.steered = false; picked = unitAt(e.offsetX, e.offsetY)?.id || 0; dirty = true; }
+  if (endTouch(e)) return;
+  if (drag?.main && !drag.moved) { view.steered = false; picked = unitAt(e.offsetX, e.offsetY, e.pointerType === "touch" ? 24 : 12)?.id || 0; dirty = true; }
   drag = null; map.classList.remove("drag");
 };
-map.onpointercancel = () => { drag = null; map.classList.remove("drag"); };
+map.onpointercancel = (e) => { endTouch(e); drag = null; map.classList.remove("drag"); };
 map.onpointerleave = () => tip();
 map.addEventListener("wheel", (e) => { e.preventDefault(); if (B) zoomAt(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY); }, { passive: false });
 $("zoom").onclick = (e) => { const z = e.target.dataset.z; if (B && z !== undefined) z === "0" ? fit() : zoomAt(+z); };
@@ -593,7 +656,7 @@ $("metrics").append(...Object.entries(METRICS).map(([key, text]) => {
   return b;
 }));
 
-const line = $("timeline"), tc = line.getContext("2d"), PAD = { l: 48, r: 104 };
+const line = $("timeline"), tc = line.getContext("2d"), PAD = { l: 48, r: innerWidth < 600 ? 92 : 104 };
 function drawTimeline() {
   const [w, h, d] = size(line), { head, series: s } = B, len = B.duration || 1;
   const X = (m) => PAD.l + m / len * (w - PAD.l - PAD.r);
@@ -704,7 +767,7 @@ function buildPanel() {
     dot.style.background = e.side == null ? "transparent" : colorOf(B.head.sides[e.side]);
     const said = e.text.replace(/§\w\s?/g, "").replace(/ \((knocked out)\)/, " $1").replace(/ \((?:base )?at -?\d+,-?\d+\)| at -?\d+,-?\d+/, ""), text = e.kind === "chat" ? said : tellEvent(said);
     const row = el("button", { type: "button", className: "event", onclick: () => {
-      seek(e.m);
+      seek(e.m); if (e.pos) goTo("main");
       if (e.pos) { picked = 0; view.whole = false; [view.x, view.z] = e.pos; view.s = Math.max(view.s, 1); }
       Shots.show(B.shots, e.m, performance.now(), wantShot);
     } }, el("span", { className: "soft num", textContent: time(e.m) }), dot, el("span", { textContent: text }));
@@ -1029,6 +1092,7 @@ function fromAddress() {
   if (id && (id !== B?.id || at)) id === B?.id ? seek(+at) : openBattle(id, +at || 0);
 }
 addEventListener("hashchange", fromAddress);
+goTo(location.hash.length > 1 ? "main" : "library");
 (async () => {
   try {
     showLibrary(await (await api("/api/library")).json());

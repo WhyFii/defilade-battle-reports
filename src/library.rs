@@ -112,10 +112,10 @@ impl Library {
         lib
     }
 
-    /// The same library with one more report in it.
-    pub fn with(&self, source: Source) -> Self {
+    /// The same library with more reports in it.
+    pub fn with(&self, more: Vec<Source>) -> Self {
         let mut sources = self.sources.clone();
-        sources.push(source);
+        sources.extend(more);
         let mut lib = Library { sources, replays: self.replays.clone(), ..Default::default() };
         lib.index();
         lib
@@ -128,6 +128,11 @@ impl Library {
 
     pub fn reports(&self) -> usize {
         self.sources.len()
+    }
+
+    /// What the page lists.
+    pub fn listing(&self) -> serde_json::Value {
+        serde_json::json!({ "battles": self.items(), "reports": self.reports(), "problems": self.problems })
     }
 
     pub fn items(&self) -> Vec<Item> {
@@ -257,6 +262,9 @@ fn zips_in(dir: &Path) -> Result<Vec<Source>> {
 
 /// Runs `f` over the list on a few threads; the order of the results is not kept.
 fn parallel<T: Sync, R: Send>(list: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    if cfg!(target_arch = "wasm32") {
+        return list.iter().map(f).collect(); // a browser page has no threads to give
+    }
     let threads = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 6));
     let next = AtomicUsize::new(0);
     let out = Mutex::new(Vec::with_capacity(list.len()));
