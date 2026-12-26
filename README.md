@@ -90,4 +90,5 @@ a unit follows it. `#<battle>@<seconds>` in the address opens a moment.
 `src/replay.rs` reads and clips the game's replays, and
 `web/` is the page, built into the program. `web/ground.js` lines up map pictures. `web/scene.js` holds the
 3D models and renderer. `web/symbols.js` draws the map symbols, which
-follow NATO APP-6; add new units to `SIGN_OF` there.
+follow NATO APP-6; add new units to `SIGN_OF` there. `web/russian.js` draws the Russian set,
+chosen under Show on the map; add new units to `OF` there.

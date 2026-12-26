@@ -160,18 +160,32 @@ function setPlaying(on) {
 
 const LAYERS = [
   ["men", "Soldiers", true], ["veh", "Vehicles", true], ["str", "Bases and buildings", true],
-  ["signs", "NATO symbols", true, () => view.deep],
+  ["signs", "Map symbols", true, () => view.deep],
   ["picture", "Map picture", true, () => B.picture], ["land", "Place names and flats", true, () => B.land],
   ["tracks", "Vehicle tracks", true], ["loss", "Losses so far", false],
   ["plan", "AI orders", true, () => B.minds.length], ["guess", "Where the AI thinks you are", false, () => B.minds.length],
 ];
 const on = Object.fromEntries(LAYERS.map((l) => [l[0], l[2]]));
 function buildLayers() {
+  const pick = el("select", { onchange: () => setSymbols(pick.value) }, el("option", { value: "nato", textContent: "NATO" }), el("option", { value: "russian", textContent: "Russian" }));
+  pick.value = symbols;
   $("layers").replaceChildren(el("legend", { textContent: "Show" }), ...LAYERS.filter((l) => !l[3] || l[3]()).map(([key, text]) => {
     const box = el("input", { type: "checkbox", checked: on[key], onchange: () => { on[key] = box.checked; dirty = true; } });
     return el("label", {}, box, " " + text);
-  }));
+  }), el("label", { className: "choice" }, "Symbols ", pick));
 }
+let symbols = "nato";
+try { if (localStorage.getItem("symbols") === "russian") symbols = "russian"; } catch { /* storage is off: NATO each time */ }
+function setSymbols(set) {
+  symbols = set;
+  try { localStorage.setItem("symbols", set); } catch { /* lasts until the page closes */ }
+  if (B && tab === "key") buildPanel();
+  dirty = true;
+}
+/** The sign a thing is drawn as, in the chosen set. signOf stays NATO, as the 3D models go by it. */
+const markOf = (name) => symbols === "russian" ? Russian.of(name) : signOf(name);
+// Without frames the Russian signs look smaller, so they are drawn larger.
+const drawMark = (g, x, y, h, mark, options) => symbols === "russian" ? Russian.draw(g, x, y, h * 1.2, mark, options) : drawSymbol(g, x, y, h, mark, options);
 
 const map = $("map"), ctx = map.getContext("2d");
 function size(canvas) {
@@ -399,13 +413,14 @@ const look = (u) => { const side = B.head.sides[u.side]; return { foe: isFoe(sid
 /** Far out, whole symbols would hide each other, so the small and many shrink to their frame. */
 function speck(x, y, r, { foe, color }) {
   ctx.beginPath();
-  if (foe) { r *= 1.3; ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); }
+  if (symbols === "russian") ctx.arc(x, y, r * 1.1, 0, 7);
+  else if (foe) { r *= 1.3; ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); }
   else ctx.rect(x - r * 1.2, y - r * 0.85, r * 2.4, r * 1.7);
   ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 0.7; ctx.strokeStyle = PAPER; ctx.stroke();
 }
 function drawBuilding(u) {
   const base = u.type === BASE, h = Math.min(20, (base ? 13 : 11) + view.s * 2), [x, y] = signPlace(u, h);
-  drawSymbol(ctx, x, y, h, signOf(nameOf(u)), { ...look(u), planned: !u.flag, building: !base, staff: base });
+  drawMark(ctx, x, y, h, markOf(nameOf(u)), { ...look(u), planned: !u.flag, building: !base, staff: base });
   if (view.s > 0.8) label(nice(nameOf(u)), x, view.deep ? y - h - 6 : y + h + 8);
 }
 function drawMan(u) {
@@ -415,14 +430,14 @@ function drawMan(u) {
   if (u.flag === DOWN) { ctx.lineWidth = 1.2; return cross(x, y, far ? 2.5 : 5, colorOf(B.head.sides[u.side])); }
   if (far) return speck(x, y, r, look(u));
   const h = Math.min(18, 7 + view.s * 1.4);
-  drawSymbol(ctx, x, y, h, signOf(nameOf(u)), look(u));
+  drawMark(ctx, x, y, h, markOf(nameOf(u)), look(u));
   if (view.s > 6) label(nice(nameOf(u)), x, view.deep ? y - h - 2 : y + h + 4, { size: 10 });
 }
 function drawVehicle(u) {
   const name = nameOf(u), lost = u.flag === DOWN, truck = name === "TRUCK";
   if (truck && view.s < 1.5 && !lost) return view.deep ? undefined : speck(...toScreen(u.x, u.z), 2.6, look(u));
   const h = Math.min(truck ? 16 : 22, (truck ? 8 : 12) + view.s * 3), [x, y] = signPlace(u, h);
-  drawSymbol(ctx, x, y, h, signOf(name), { ...look(u), lost });
+  drawMark(ctx, x, y, h, markOf(name), { ...look(u), lost });
   if (view.s > (truck ? 3 : 0.8) && !lost) label(name, x, y - h - 3);
 }
 function drawTrail(u) {
@@ -820,7 +835,7 @@ addEventListener("paste", (e) => {
 function symbolPicture(sign, options) {
   const d = devicePixelRatio || 1, c = el("canvas", { width: 40 * d, height: 34 * d, className: "symbol" }), g = c.getContext("2d");
   g.scale(d, d);
-  drawSymbol(g, 20, 17, 18, sign, options);
+  drawMark(g, 20, 17, 18, sign, options);
   return c;
 }
 function keyPanel() {
@@ -828,17 +843,19 @@ function keyPanel() {
   const row = (picture, name, note) => el("tr", {}, el("td", { className: "pic" }, picture), el("td", {}, name, ...(note ? [el("div", { className: "soft", textContent: note })] : [])));
   const signs = new Map();
   for (const name of new Set([...classes, ...hulls, "BASE", ...sheds])) {
-    const sign = signOf(name);
+    const sign = markOf(name);
     signs.set(sign, [...(signs.get(sign) || []), name]);
   }
+  const russian = symbols === "russian", [man, tank] = russian ? ["barracks", "tank"] : ["infantry", "armour"];
+  const sideNote = (s) => russian ? (isFoe(s) ? "Hostile: points right" : "Friendly: points left") : isFoe(s) ? "Hostile: diamond" : "Friendly: rectangle";
   return [
-    el("section", { className: "block" }, el("h3", { textContent: "Frames" }), el("table", {},
-      ...sides.map((s) => row(symbolPicture("infantry", { foe: isFoe(s), color: colorOf(s) }), nice(s.name), isFoe(s) ? "Hostile: diamond" : "Friendly: rectangle")),
-      row(symbolPicture("infantry", { ...own, planned: true, building: true }), "Being built", "Dashed frame. A bar on top marks a building."),
-      row(symbolPicture("armour", { ...own, lost: true }), "Wrecked vehicle"))),
+    el("section", { className: "block" }, el("h3", { textContent: russian ? "Sides" : "Frames" }), el("table", {},
+      ...sides.map((s) => row(symbolPicture(russian ? "ifv" : "infantry", { foe: isFoe(s), color: colorOf(s) }), nice(s.name), sideNote(s))),
+      row(symbolPicture(man, { ...own, planned: true, building: true }), "Being built", russian ? "Dashed lines" : "Dashed frame. A bar on top marks a building."),
+      row(symbolPicture(tank, { ...own, lost: true }), "Wrecked vehicle"))),
     el("section", { className: "block" }, el("h3", { textContent: "Signs" }), el("table", {},
-      ...[...signs].map(([sign, names]) => row(symbolPicture(sign, { ...own, staff: sign === "base" }), SIGN_NAMES[sign], names.join(", ").toLowerCase().replace(/\b[a-z]*\d[\w-]*|\b\w+-\d+\w*/g, (m) => m.toUpperCase())))),
-      el("p", { className: "soft", textContent: "Signs follow NATO APP-6, with the nearest one where it has no match. Zoom in to see soldiers and supply trucks as full symbols." })),
+      ...[...signs].map(([sign, names]) => row(symbolPicture(sign, { ...own, staff: sign === "base" }), russian ? Russian.name(sign) : SIGN_NAMES[sign], names.join(", ").toLowerCase().replace(/\b[a-z]*\d[\w-]*|\b\w+-\d+\w*/g, (m) => m.toUpperCase())))),
+      el("p", { className: "soft", textContent: (russian ? "Signs follow the Soviet Army table, still the base of Russian maps, with letters where it has no match. Real maps use red for their own side and blue for the enemy; here each side keeps its own colour." : "Signs follow NATO APP-6, with the nearest one where it has no match.") + " Change the set under Show, on the map. Zoom in to see soldiers and supply trucks as full symbols." })),
   ];
 }
 

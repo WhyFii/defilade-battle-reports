@@ -104,6 +104,7 @@ async fn run() -> anyhow::Result<()> {
         .route("/", get(|| asset("text/html; charset=utf-8", include_str!("../web/index.html"))))
         .route("/app.js", get(|| asset("text/javascript; charset=utf-8", include_str!("../web/app.js"))))
         .route("/symbols.js", get(|| asset("text/javascript; charset=utf-8", include_str!("../web/symbols.js"))))
+        .route("/russian.js", get(|| asset("text/javascript; charset=utf-8", include_str!("../web/russian.js"))))
         .route("/scene.js", get(|| asset("text/javascript; charset=utf-8", include_str!("../web/scene.js"))))
         .route("/ground.js", get(|| asset("text/javascript; charset=utf-8", include_str!("../web/ground.js"))))
         .route("/yapplay.webp", get(|| asset("image/webp", include_bytes!("../web/yapplay.webp").as_slice())))
