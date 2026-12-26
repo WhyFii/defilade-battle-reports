@@ -196,10 +196,8 @@ impl Library {
                 }
             };
             let (m, log) = told.remove(&file).unzip();
-            if let Some(m) = m.as_ref().filter(|m| m.side_names.len() == head.sides.len()) {
-                for (side, name) in head.sides.iter_mut().zip(&m.side_names) {
-                    side.name = name.clone();
-                }
+            if let Some(m) = &m {
+                head.learn(m);
             }
             let id = file.trim_start_matches("rec_").trim_end_matches(".jsonl").to_string();
             let watched = m.as_ref().is_some_and(|m| m.watched);

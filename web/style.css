@@ -54,6 +54,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 #detail { border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 table { border-collapse: collapse; width: 100%; } th { font-weight: 400; text-align: left; } td, th { padding: 3px 4px; }
 #score { margin: 12px 14px; width: calc(100% - 28px); } #score thead th { border-bottom: 1px solid var(--line); }
+#score thead th { vertical-align: top; } .player { display: block; min-width: 76px; color: var(--soft); font-size: 13px; overflow-wrap: anywhere; }
 #score tbody th { color: var(--soft); } #score td { font-size: 16px; }
 #tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 14px 10px; border-bottom: 1px solid var(--line); }
 #panel { overflow-y: auto; flex: 1; position: relative; }

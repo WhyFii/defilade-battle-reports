@@ -53,6 +53,10 @@ pub struct Match {
     pub side_names: Vec<String>,
     pub rules: String,
     pub kind: String,
+    /// (side, name) of each player the log ties to a side.
+    pub players: Vec<(usize, String)>,
+    /// The connection has ended, so what follows is not said in this match.
+    pub closed: bool,
     pub outcome: Option<Outcome>,
     pub scores: Vec<Score>,
     pub lines: Vec<Line>,
@@ -75,6 +79,25 @@ static BRIDGES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(\d+) bridges \(
 static BUILDINGS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(\d+) buildings").unwrap());
 static TREES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(\d+) trees").unwrap());
 static HEIGHTS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"heights (-?[\d.]+?)\.\.(-?[\d.]+)").unwrap());
+
+/// "side 1  NAME: text", or "(team) side 1  NAME: text"
+static SAID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:\(\w+\) )?side (\d+)\s+(.+?): ").unwrap());
+static GONE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(.+?) is out: (.+) left the match$").unwrap());
+
+/// The log has no list of players. It gives a name with its side only when that
+/// player chats, or leaves and takes the side out of the match.
+fn meet(m: &mut Match, tag: &str, body: &str) {
+    let found = match tag {
+        "CHAT" if !m.closed => SAID.captures(body).and_then(|c| Some((c[1].parse().ok()?, c[2].to_string()))),
+        "RTS" => GONE
+            .captures(body)
+            .and_then(|c| Some((m.side_names.iter().position(|s| *s == c[1])?, c[2].to_string()))),
+        _ => None,
+    };
+    if let Some(p) = found.filter(|p| !m.players.contains(p)) {
+        m.players.push(p);
+    }
+}
 
 /// The game describes a map while loading it, before the match's own first line.
 fn survey(land: &mut Land, body: &str) {
@@ -164,6 +187,7 @@ pub fn parse(text: &str) -> Vec<Match> {
                 }
             }
             "STATE" => state(m, t, body),
+            "NET" if body.starts_with("session closed") => m.closed = true,
             _ if KEEP.contains(&tag) => {
                 if let Some(c) = OVER.captures(body).filter(|_| tag == "MATCH") {
                     m.outcome = Some(Outcome {
@@ -172,6 +196,7 @@ pub fn parse(text: &str) -> Vec<Match> {
                         you_won: c.get(3).map(|w| w.as_str() == "won"),
                     });
                 }
+                meet(m, tag, body);
                 m.lines.push(Line { t, tag: tag.into(), text: body.into() });
             }
             _ => {}
@@ -243,6 +268,23 @@ mod tests {
         assert_eq!((o.winner.as_str(), o.you_won), ("MILITIA", Some(true)));
         assert_eq!(o.reason, "REBELS has run out of tickets");
         assert_eq!(m.lines.len(), 2);
+    }
+
+    #[test]
+    fn ties_players_to_sides() {
+        let log = "\
+0:00:01.0  CHAT     side 0  Early: in the lobby
+0:00:02.0  MATCH    start  RTS  |  BLUE v RED (you)  |  joined VERSUS
+0:00:03.0  CHAT     Ann: hello
+0:00:03.0  CHAT     side 1  Ann: hello
+0:00:04.0  CHAT     (team) side 1  Two Words: side 0  Fake: hi
+0:00:05.0  CHAT     (team) side 1  Ann: again
+0:00:06.0  RTS      BLUE is out: Bob left the match
+0:00:07.0  NET      session closed: Bob left the match.
+0:00:08.0  CHAT     side 0  Late: next lobby
+";
+        let want = [(1, "Ann".to_string()), (1, "Two Words".to_string()), (0, "Bob".to_string())];
+        assert_eq!(parse(log)[0].players, want);
     }
 
     #[test]

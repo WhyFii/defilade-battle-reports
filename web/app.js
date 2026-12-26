@@ -94,7 +94,7 @@ function listBattles() {
   let day = "";
   for (const b of library) {
     const h = b.head, names = h.sides.map((s) => s.name);
-    const text = [h.started, h.style, nice(h.style), h.mode, b.kind, tellKind(b.kind), ...names, ...names.map(nice), ...h.sides.map((s) => s.general)].join(" ").toLowerCase();
+    const text = [h.started, h.style, nice(h.style), h.mode, b.kind, tellKind(b.kind), ...names, ...names.map(nice), ...h.sides.flatMap((s) => [s.general, ...s.players])].join(" ").toLowerCase();
     const fits = want === "watched" ? b.watched : !b.watched && (!want || (want === "replay" ? b.has_replay : resultOf(b) === want));
     if (!fits || !words.every((w) => text.includes(w))) continue;
     const [date, clock] = h.started.split(" ");
@@ -106,7 +106,7 @@ function listBattles() {
       out.push(el("h3", { textContent: new Date(date + "T12:00").toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "long" }) }));
     }
     const sides = el("span");
-    h.sides.forEach((s, i) => sides.append(i ? T(" v ") : "", chip(s), nice(s.name)));
+    h.sides.forEach((s, i) => sides.append(i ? T(" v ") : "", chip(s), nice(s.name), ...(s.players.length ? [" ", el("bdi", { className: "soft", textContent: `(${s.players.join(", ")})` })] : [])));
     const row = el("button", { type: "button", className: "battle", onclick: () => { location.hash = b.id; goTo("main"); } },
       el("div", {}, sides, el("span", { textContent: resultText[resultOf(b)] })),
       el("div", { className: "soft" }, `${clock?.slice(0, 5) ?? ""}  ${nice(h.style)}`, el("span", { textContent: b.duration ? time(b.duration) : "" })));
@@ -730,7 +730,7 @@ line.onpointermove = (e) => {
 const SCORE = [["Tickets", "tickets"], ["Points held", null], ["Soldiers", "men"], ["Vehicles", "hulls"], ["Deaths", "dead"], ["Supply", "supply"], ["Manpower", "manpower"]];
 let cells = [];
 function buildScore() {
-  const head = el("tr", {}, el("th"), ...B.head.sides.map((s, i) => el("th", { className: "num" }, chip(s), nice(s.name) + (i === B.head.player && s.human ? T(" (you)") : ""))));
+  const head = el("tr", {}, el("th"), ...B.head.sides.map((s, i) => el("th", { className: "num" }, chip(s), nice(s.name) + (i === B.head.player && s.human ? T(" (you)") : ""), ...s.players.map((p) => el("bdi", { className: "player", textContent: p })))));
   cells = SCORE.map(() => B.head.sides.map(() => el("td", { className: "num" })));
   $("score").replaceChildren(el("thead", {}, head), el("tbody", {}, ...SCORE.map(([t], r) => el("tr", {}, el("th", { textContent: T(t) }), ...cells[r]))));
 }

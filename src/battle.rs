@@ -17,6 +17,9 @@ pub struct Side {
     pub human: bool,
     pub general: String,
     pub team: i32,
+    /// Known from the log, not the recording.
+    #[serde(skip_deserializing)]
+    pub players: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -36,6 +39,21 @@ pub struct Head {
     pub classes: Vec<String>,
     pub hulls: Vec<String>,
     pub sheds: Vec<String>,
+}
+
+impl Head {
+    /// Adds what only the log knows about the sides.
+    pub fn learn(&mut self, m: &log::Match) {
+        // The log names two sides of one faction apart (REBELS v MILITIA).
+        if m.side_names.len() == self.sides.len() {
+            for (side, name) in self.sides.iter_mut().zip(&m.side_names) {
+                side.name = name.clone();
+            }
+        }
+        for (i, side) in self.sides.iter_mut().enumerate() {
+            side.players = m.players.iter().filter(|p| p.0 == i).map(|p| p.1.clone()).collect();
+        }
+    }
 }
 
 /// `[id, side, type, x, z, health, flag]`
@@ -216,11 +234,8 @@ pub fn build(recording: &str, matched: Option<&log::Match>) -> Result<Battle> {
     let mut lines = recording.lines();
     let mut head = read_head(lines.next().unwrap_or_default())?;
     let n = head.sides.len();
-    // The log names two sides of one faction apart (REBELS v MILITIA).
-    if let Some(m) = matched.filter(|m| m.side_names.len() == n) {
-        for (side, name) in head.sides.iter_mut().zip(&m.side_names) {
-            side.name = name.clone();
-        }
+    if let Some(m) = matched {
+        head.learn(m);
     }
 
     let mut cols = Columns::default();
