@@ -63,11 +63,13 @@ Tampilan aplikasi berbahasa Indonesia. Untuk bahasa Inggris, pilih **English** d
 ## Fitur
 
 - Putar ulang setiap prajurit, kendaraan, dan bangunan, lengkap dengan garis waktu.
+- **Momen penting:** panah ◀ ▶ di bawah peta melompat ke kejadian terbesar, seperti titik direbut, banyak kendaraan hancur, atau pihak yang mulai memimpin tiket.
 - Peta 2D dan 3D. Klik satu unit untuk mengikutinya.
 - Animasi tembakan sesuai senjatanya: peluru, meriam tank, roket, rudal, drone, mortir, artileri, dan pesawat.
 - Simbol militer **NATO** atau **Rusia**, dipilih di bagian **Tampilkan** pada peta. Tab **Simbol** menjelaskan artinya.
 - Grafik tiket, prajurit, kendaraan, korban, dan suplai.
 - Rekam peta menjadi video MP4.
+- **Bagikan** (online): menyalin tautan ke detik yang sedang ditonton. Hanya untuk contoh pertempuran, karena laporanmu tidak diunggah.
 - Pakai tangkapan layar dari game sebagai peta asli di bawah pertempuran.
 
 **Tombol pintas:** Spasi untuk memutar dan menjeda, tombol panah untuk melompat 10 detik (dengan Shift, satu menit).
@@ -168,6 +170,7 @@ Versi online memakai kode Rust yang sama, dikompilasi ke WebAssembly. `online.sh
 | `online/` | Bagian yang hanya ada di versi online: penyimpanan, worker, dan mode tanpa internet |
 | `web/language.js` | Bahasa Indonesia, termasuk kalimat dari log game |
 | `web/shots.js` | Mencari dan menggambar tembakan; tambahkan senjata baru di `WEAPON` |
+| `web/moments.js` | Memilih momen penting |
 | `web/ground.js` | Mencocokkan gambar peta |
 | `web/scene.js` | Model dan tampilan 3D |
 | `web/symbols.js` | Simbol NATO APP-6; tambahkan unit baru di `SIGN_OF` |
@@ -233,6 +236,12 @@ Drag to move, right-drag (or Shift-drag, or Q and E) to turn, and click a unit t
 behind. Seen from far off, models are drawn larger than life so they can be told apart.
 Reports have no terrain, height or turret direction: the ground is flat, helicopters
 fly at a fixed height, and everything faces the way it last moved.
+
+### Key moments and sharing
+
+The arrows ◀ ▶ below the map jump between the biggest moments: points changing hands, many vehicles lost at once, bases lost,
+the heaviest minute, a new leader in tickets and the end. The Moments tab lists them. They are picked by the rules in `web/moments.js`.
+Online, "Share" copies a link to the second you are watching. It works for the examples only, as your own reports are not uploaded.
 
 ### Real terrain
 

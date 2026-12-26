@@ -1,7 +1,7 @@
 "use strict";
 /* Lets the page open without internet: the newest copy when there is a connection, else the kept one. */
 const KEPT = "viewer-VERSION", OPENED = "examples-opened"; // the second outlives a new version
-const FILES = ["./", "style.css", "language.js", "symbols.js", "russian.js", "scene.js", "ground.js", "shots.js", "online.js", "app.js", "worker.js", "viewer.wasm", "examples.json", "yapplay.webp", "manifest.webmanifest", "icon-192.png"];
+const FILES = ["./", "style.css", "language.js", "symbols.js", "russian.js", "scene.js", "ground.js", "shots.js", "moments.js", "online.js", "app.js", "worker.js", "viewer.wasm", "examples.json", "yapplay.webp", "manifest.webmanifest", "icon-192.png"];
 addEventListener("install", (e) => { e.waitUntil(caches.open(KEPT).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" }))))); skipWaiting(); });
 addEventListener("activate", (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith("viewer-") && k !== KEPT) await caches.delete(k);

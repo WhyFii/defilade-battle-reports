@@ -38,7 +38,7 @@
 </aside>
 
 <main>
-  <header id="title"><h2>Pick a battle</h2><p></p></header>
+  <header id="title"><h2>Pick a battle</h2><p></p><button type="button" id="share" hidden>Share</button></header>
   <section id="stage">
     <canvas id="map3d" hidden></canvas>
     <canvas id="map" aria-label="Battle map"></canvas>
@@ -55,7 +55,12 @@
     <button id="record" type="button">Record video</button>
     <div id="metrics" role="group" aria-label="Chart"></div>
   </section>
-  <p id="coach" hidden><span>Slide along the chart below to jump in time. Pick a unit on the map to follow it.</span> <button type="button" id="coached">Got it</button></p>
+  <section id="moments" aria-label="Key moments" hidden>
+    <button type="button" id="earlier" aria-label="Previous moment">◀</button>
+    <button type="button" id="moment"><span class="soft"></span><span></span></button>
+    <button type="button" id="later" aria-label="Next moment">▶</button>
+  </section>
+  <p id="coach" hidden><span>Press ▶ to jump to the next big moment, or slide along the chart below.</span> <button type="button" id="coached">Got it</button></p>
   <section id="replay" hidden>
     <span>In the game's replay: <output id="replayclock"></output></span>
     <button id="clip" type="button">Make a clip from here</button>
@@ -77,7 +82,7 @@
   <h3>Where is my report?</h3>
   <ol><li>On the PC you play on, open the folder “Defilade reports” on the desktop.</li><li>Pick a file named “Defilade report” with the date you played. It ends in .zip and does not need unzipping.</li><li id="helpphone" hidden>On a phone, send that file to the phone first, through WhatsApp, Discord or Google Drive.</li></ol>
   <h3>While watching</h3>
-  <ul><li>Press Play. The battle runs 10 times faster than it was; change that under Speed.</li><li>Slide along the chart below the map to jump in time.</li><li>Pick a unit on the map to follow it, or press 3D to see it from the side.</li></ul>
+  <ul><li>Press Play. The battle runs 10 times faster than it was; change that under Speed.</li><li>Short of time? The arrows ◀ ▶ below the map jump between the key moments.</li><li>Slide along the chart below the map to jump to any other time.</li><li>Pick a unit on the map to follow it, or press 3D to see it from the side.</li></ul>
   <div id="helpkeep" hidden><h3>Easy to find next time</h3><p id="helphow"></p><button type="button" id="install" hidden>Put it on this device</button></div>
   <div class="row"><button type="button" id="helpclose">Close</button></div>
 </dialog>
@@ -106,6 +111,7 @@
 <script src="scene.js"></script>
 <script src="ground.js"></script>
 <script src="shots.js"></script>
+<script src="moments.js"></script>
 <!-- online script -->
 <script src="app.js"></script>
 </body>

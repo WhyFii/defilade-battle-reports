@@ -174,12 +174,14 @@ async function openBattle(id, at) {
   B.tracks = drawTracks();
   if (metric === "tickets" && !B.series.ticket_m.length) setMetric("men"); // rather than an empty chart
   B.shots = Shots.find(B); Shots.clear();
+  B.moments = Moments.find(B, sayEvent); momentKey = "";
+  $("moments").hidden = !B.moments.length; $("share").hidden = !online;
   loadPicture();
-  if (tab === "ai" && !B.minds.length) tab = "events";
+  if (tab === "ai" && !B.minds.length) tab = "moments";
   const h = B.head, o = B.outcome, km = decimal(h.half * 2 / 1000);
   document.title = `${h.sides.map((s) => nice(s.name)).join(T(" v "))}, ${h.started}`;
   $("title").firstElementChild.textContent = o ? T("{0} won: {1}", nice(o.winner), tellReason(o.reason)) : T("No result in the report");
-  $("title").lastElementChild.textContent = [h.started.slice(0, 16), `${nice(h.style)}, ${T("{0} km across", km)}`, nice(B.rules), tellKind(B.kind), time(B.duration), h.build.split(" ")[0]].filter(Boolean).join("  ·  ");
+  $("title").querySelector("p").textContent = [h.started.slice(0, 16), `${nice(h.style)}, ${T("{0} km across", km)}`, nice(B.rules), tellKind(B.kind), time(B.duration), h.build.split(" ")[0]].filter(Boolean).join("  ·  ");
   for (const b of document.querySelectorAll(".battle")) b.setAttribute("aria-current", b.dataset.id === id);
   // Scrolls the list alone; scrollIntoView would also move the page in a narrow window.
   const list = $("battles"), row = list.querySelector("[aria-current=true]");
@@ -720,6 +722,9 @@ function drawTimeline() {
     text(nice(head.sides[e.i].name), w - PAD.r + 21, e.y - over, "left", INK);
   }
   const mark = (m, color, width) => { tc.strokeStyle = color; tc.lineWidth = width; tc.beginPath(); tc.moveTo(X(m), 0); tc.lineTo(X(m), bottom); tc.stroke(); };
+  for (const x of B.moments) {
+    tc.beginPath(); tc.arc(X(x.m), bottom, 4, 0, 7); tc.fillStyle = INK; tc.fill(); tc.lineWidth = 1.5; tc.strokeStyle = PAPER; tc.stroke();
+  }
   if (hover != null) mark(hover, "rgba(35,40,31,.4)", 1);
   mark(now, INK, 2);
 }
@@ -734,6 +739,48 @@ line.onpointermove = (e) => {
   if (scrub) seek(hover);
   const [ms, lists] = seriesNow(), i = Math.max(0, lastAt(ms, hover));
   tip([time(hover), ...lists.map((l, k) => `${nice(B.head.sides[k].name)}: ${l[i] == null ? T("none") : Math.round(l[i]).toLocaleString(LOCALE)} ${T(METRICS[metric]).toLowerCase()}`)].join("\n"), e);
+};
+
+/* ---------- key moments; see moments.js ---------- */
+
+const LEAD = 12; // seconds of battle shown before the moment itself
+const momentNow = () => lastAt(B.moments, now + 0.1, (x) => x.m - LEAD);
+/** Goes there and plays, so that one press is enough to see it. */
+function toMoment(i) {
+  const x = B.moments[i];
+  if (!x) return;
+  picked = 0;
+  if (x.pos) { view.whole = false; [view.x, view.z] = x.pos; view.s = Math.max(0.5, Math.min(1.2, map.clientWidth / 800)); } else fit();
+  seek(x.m - LEAD); setPlaying(true);
+}
+let momentKey = "";
+function drawMoment() {
+  const i = momentNow(), x = B.moments[i], key = `${B.id} ${i}`;
+  if (key === momentKey) return;
+  momentKey = key;
+  const [small, big] = $("moment").children;
+  small.textContent = x ? T("Moment {0} of {1}", i + 1, B.moments.length) + " · " + time(x.m) : T("{0} key moments", B.moments.length);
+  big.textContent = x ? x.text : T("Press ▶ to see the first");
+  $("earlier").disabled = i < 0; $("later").disabled = i >= B.moments.length - 1;
+}
+$("later").onclick = () => toMoment(momentNow() + 1);
+// Like a music player: back to its start first, then to the one before.
+$("earlier").onclick = () => { const i = momentNow(); toMoment(now - B.moments[i].m > 20 || !i ? i : i - 1); };
+$("moment").onclick = () => toMoment(Math.max(0, momentNow()));
+
+/* ---------- sharing a moment ---------- */
+
+let sharedAt = 0;
+$("share").onclick = async () => {
+  const say = (text) => { const mine = ++sharedAt; notice(text); setTimeout(() => { if (mine === sharedAt && $("notice").textContent === text) notice(""); }, 7000); };
+  if (!B) return;
+  if (!isExample(B)) return say(T("This report is only on your device, so a link would not open it for others. Send them the zip file, or use Record video."));
+  const url = `${location.origin}${location.pathname}#${B.id}@${Math.floor(now)}`;
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    try { return await navigator.share({ title: document.title, url }); } catch (e) { if (e.name === "AbortError") return; }
+  }
+  try { await navigator.clipboard.writeText(url); say(T("Link copied. It opens this battle at {0}.", time(now))); }
+  catch { prompt(T("Copy this link:"), url); }
 };
 
 /* ---------- right side ---------- */
@@ -754,8 +801,8 @@ function drawScore() {
   }));
 }
 
-const TABS = { events: "Events", losses: "Losses", ai: "AI", map: "Map", key: "Key" };
-let tab = "events";
+const TABS = { moments: "Moments", events: "Events", losses: "Losses", ai: "AI", map: "Map", key: "Key" };
+let tab = "moments";
 function buildTabs() {
   $("tabs").replaceChildren(...Object.entries(TABS).filter(([k]) => k !== "ai" || B.minds.length).map(([key, text]) => {
     const b = el("button", { type: "button", textContent: T(text), onclick: () => { tab = key; buildTabs(); buildPanel(); dirty = true; } });
@@ -764,12 +811,26 @@ function buildTabs() {
   }));
 }
 
+/** What the log says of an event, without the places in it. */
+function sayEvent(e) {
+  const said = e.text.replace(/§\w\s?/g, "").replace(/ \((knocked out)\)/, " $1").replace(/ \((?:base )?at -?\d+,-?\d+\)| at -?\d+,-?\d+/, "");
+  return e.kind === "chat" ? said : tellEvent(said);
+}
+function eventRow({ m, side }, text, onclick) {
+  const dot = el("i");
+  dot.style.background = side == null || side < 0 ? "transparent" : colorOf(B.head.sides[side]);
+  return { m, row: el("button", { type: "button", className: "event", onclick }, el("span", { className: "soft num", textContent: time(m) }), dot, el("span", { textContent: text })) };
+}
 const KINDS = [["point", "Points", true], ["built", "Built", true], ["lost", "Bases lost", true], ["wreck", "Wrecks", true], ["strike", "Strikes", true], ["made", "Units made", false], ["drop", "Supply drops", false], ["chat", "Chat", false]];
 const kindOn = Object.fromEntries(KINDS.map((k) => [k[0], k[2]]));
 let feed = [], feedAt = -2, aiKey = "";
 function buildPanel() {
   const panel = $("panel");
   feed = []; feedAt = -2; aiKey = ""; panel.scrollTop = 0;
+  if (tab === "moments") {
+    feed = B.moments.map((x, i) => eventRow(x, x.text, () => { goTo("main"); toMoment(i); })).map((f) => ({ ...f, m: f.m - LEAD }));
+    return void panel.replaceChildren(el("p", { className: "block soft", textContent: T("The biggest moments of this battle. Pick one to watch it.") }), ...feed.map((f) => f.row));
+  }
   if (tab === "losses") return void panel.replaceChildren(...lossPanel());
   if (tab === "ai") return void panel.replaceChildren();
   if (tab === "map") return void panel.replaceChildren(...mapPanel());
@@ -778,23 +839,17 @@ function buildPanel() {
     const box = el("input", { type: "checkbox", checked: kindOn[key], onchange: () => { kindOn[key] = box.checked; buildPanel(); dirty = true; } });
     return el("label", {}, box, " " + T(text));
   });
-  feed = B.events.filter((e) => kindOn[e.kind] ?? true).map((e) => {
-    const dot = el("i");
-    dot.style.background = e.side == null ? "transparent" : colorOf(B.head.sides[e.side]);
-    const said = e.text.replace(/§\w\s?/g, "").replace(/ \((knocked out)\)/, " $1").replace(/ \((?:base )?at -?\d+,-?\d+\)| at -?\d+,-?\d+/, ""), text = e.kind === "chat" ? said : tellEvent(said);
-    const row = el("button", { type: "button", className: "event", onclick: () => {
-      seek(e.m); if (e.pos) goTo("main");
-      if (e.pos) { picked = 0; view.whole = false; [view.x, view.z] = e.pos; view.s = Math.max(view.s, 1); }
-      Shots.show(B.shots, e.m, performance.now(), wantShot);
-    } }, el("span", { className: "soft num", textContent: time(e.m) }), dot, el("span", { textContent: text }));
-    return { m: e.m, row };
-  });
+  feed = B.events.filter((e) => kindOn[e.kind] ?? true).map((e) => eventRow(e, sayEvent(e), () => {
+    seek(e.m); if (e.pos) goTo("main");
+    if (e.pos) { picked = 0; view.whole = false; [view.x, view.z] = e.pos; view.s = Math.max(view.s, 1); }
+    Shots.show(B.shots, e.m, performance.now(), wantShot);
+  }));
   panel.replaceChildren(el("div", { className: "filters" }, ...filters), ...feed.map((f) => f.row),
     ...(B.has_log ? [] : [el("p", { className: "block soft", textContent: T("The report has no log for this battle, so only wrecks are listed.") })]));
 }
 function drawPanel() {
   if (tab === "ai") return drawThinking();
-  if (tab !== "events") return;
+  if (tab !== "events" && tab !== "moments") return;
   const at = lastAt(feed, now, (f) => f.m);
   if (at === feedAt) return;
   feedAt = at;
@@ -1057,7 +1112,7 @@ function frame(t) {
   if (B && Shots.update(B.shots, now, +$("speed").value, t, playing, wantShot)) dirty = true;
   if (dirty && B) {
     dirty = false;
-    drawMap(); drawTimeline(); drawScore(); drawPanel();
+    drawMap(); drawTimeline(); drawScore(); drawPanel(); if (B.moments.length) drawMoment();
     $("bigplay").hidden = !fresh;
     $("clock").textContent = `${time(now)} / ${time(B.duration)}`;
     if (B.replay) $("replayclock").textContent = `${time(replayClock(now))} / ${time(B.replay.length)}`;
