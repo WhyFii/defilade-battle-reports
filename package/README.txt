@@ -14,10 +14,14 @@ trust.
 
 YOUR REPORTS
 The viewer reads the "Defilade reports" folder on your desktop by itself.
+If yours are somewhere else, drag that folder onto DefiladeViewer.exe.
 You can also drop report zips onto the page.
 
 PRIVACY
 Everything stays on your computer. The viewer uploads nothing and never changes your
 reports. It writes a file only when you save a video or make a replay clip.
+
+HELP AND COMMUNITY
+Join The YapHub! on Discord: https://discord.gg/bpPgWtpHnw
 
 This is an unofficial fan project. Defilade and its name belong to their owners.

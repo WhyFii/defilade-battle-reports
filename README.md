@@ -11,6 +11,8 @@ A project by The Yapplay!, unofficial and not made by the game's developers.
 Download the Windows zip from Releases, unzip it and double-click `DefiladeViewer.exe`. The
 browser opens with the battles found on the desktop.
 
+Questions and ideas are welcome on [The YapHub! Discord](https://discord.gg/bpPgWtpHnw).
+
 ## From source
 
 ```
