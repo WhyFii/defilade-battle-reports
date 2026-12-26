@@ -10,6 +10,8 @@ Proyek dari **The Yapplay!**. Ini proyek penggemar, tidak resmi, dan bukan buata
 
 ### [▶ Coba online](https://whyfii.github.io/defilade-battle-reports/) · [⬇ Unduh untuk Windows](https://github.com/WhyFii/defilade-battle-reports/releases/latest)
 
+![Peta 2D: unit kedua pihak dengan simbol NATO, garis waktu titik dan tiket di bawah, skor dan daftar kejadian di kanan](docs/map-id.webp)
+
 | | Online | Windows |
 |---|---|---|
 | Perangkat | HP Android, iPhone, atau PC | PC Windows |
@@ -26,6 +28,12 @@ Ada pertanyaan atau ide? Gabung ke [Discord The YapHub!](https://discord.gg/bpPg
 3. Pertempurannya langsung bisa diputar.
 
 Belum punya laporan? Tiga contoh pertempuran sudah tersedia di daftar.
+
+<p>
+<img src="docs/phone-list.webp" width="32%" alt="Di HP: daftar pertempuran dan tombol Tambah zip">
+<img src="docs/phone-map.webp" width="32%" alt="Di HP: peta 2D dengan garis waktu">
+<img src="docs/phone-3d.webp" width="32%" alt="Di HP: tampilan 3D peta musim dingin">
+</p>
 
 - **Di mana file zip-nya?** Game menyimpannya di PC, di folder `Defilade reports` di desktop. Untuk membukanya di
   HP, kirim dulu zip-nya ke HP, misalnya lewat Google Drive atau Discord.
@@ -65,6 +73,8 @@ Tampilan aplikasi berbahasa Indonesia. Untuk bahasa Inggris, pilih **English** d
 **Tombol pintas:** Spasi untuk memutar dan menjeda, tombol panah untuk melompat 10 detik (dengan Shift, satu menit).
 
 ## Tampilan 3D
+
+![Tampilan 3D: helikopter dan tank Biru menyerang markas Merah, dengan ledakan dan jejak rudal](docs/3d-id.webp)
 
 Tekan tombol **3D** di peta. Seret untuk menggeser, seret dengan klik kanan (atau Shift + seret, atau
 tombol Q dan E) untuk memutar, dan klik unit untuk mengikutinya dari belakang. Dari jauh, model
@@ -177,6 +187,8 @@ never changes a report.
 
 A project by The Yapplay!, unofficial and not made by the game's developers.
 
+![The 2D map: both sides' units as NATO symbols, points and tickets over time below, score and events on the right](docs/map-en.webp)
+
 ### Try it online
 
 Open **https://whyfii.github.io/defilade-battle-reports/** on a phone or a computer, press **Add zip** and pick a report, or try one of the
@@ -213,6 +225,8 @@ way in, and `online/` holds what only it has: storage, a worker and the offline 
 with MinGW-w64.
 
 ### 3D view
+
+![The 3D view: Blue tanks and a helicopter attacking a Red base](docs/3d-en.webp)
 
 The 3D button on the map switches to a tabletop view with simple models of this viewer's own.
 Drag to move, right-drag (or Shift-drag, or Q and E) to turn, and click a unit to follow it from
