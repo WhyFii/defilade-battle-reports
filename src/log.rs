@@ -81,14 +81,16 @@ static TREES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(\d+) trees").unwr
 static HEIGHTS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"heights (-?[\d.]+?)\.\.(-?[\d.]+)").unwrap());
 
 /// "side 1  NAME: text", or "(team) side 1  NAME: text"
-static SAID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:\(\w+\) )?side (\d+)\s+(.+?): ").unwrap());
+static SAID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:\(\w+\) )?side (\d+)\s+(.+?):(?: |$)").unwrap());
 static GONE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(.+?) is out: (.+) left the match$").unwrap());
 
 /// The log has no list of players. It gives a name with its side only when that
-/// player chats, or leaves and takes the side out of the match.
+/// player chats, or leaves and takes the side out of the match. The online examples
+/// have no chat, so there a PLAYER line of our own stands in for it.
 fn meet(m: &mut Match, tag: &str, body: &str) {
     let found = match tag {
         "CHAT" if !m.closed => SAID.captures(body).and_then(|c| Some((c[1].parse().ok()?, c[2].to_string()))),
+        "PLAYER" => SAID.captures(body).and_then(|c| Some((c[1].parse().ok()?, c[2].to_string()))),
         "RTS" => GONE
             .captures(body)
             .and_then(|c| Some((m.side_names.iter().position(|s| *s == c[1])?, c[2].to_string()))),
@@ -188,6 +190,7 @@ pub fn parse(text: &str) -> Vec<Match> {
             }
             "STATE" => state(m, t, body),
             "NET" if body.starts_with("session closed") => m.closed = true,
+            "PLAYER" => meet(m, tag, body),
             _ if KEEP.contains(&tag) => {
                 if let Some(c) = OVER.captures(body).filter(|_| tag == "MATCH") {
                     m.outcome = Some(Outcome {
@@ -280,10 +283,11 @@ mod tests {
 0:00:04.0  CHAT     (team) side 1  Two Words: side 0  Fake: hi
 0:00:05.0  CHAT     (team) side 1  Ann: again
 0:00:06.0  RTS      BLUE is out: Bob left the match
+0:00:06.0  PLAYER   side 0  Eve: 
 0:00:07.0  NET      session closed: Bob left the match.
 0:00:08.0  CHAT     side 0  Late: next lobby
 ";
-        let want = [(1, "Ann".to_string()), (1, "Two Words".to_string()), (0, "Bob".to_string())];
+        let want = [(1, "Ann".to_string()), (1, "Two Words".to_string()), (0, "Bob".to_string()), (0, "Eve".to_string())];
         assert_eq!(parse(log)[0].players, want);
     }
 

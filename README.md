@@ -112,7 +112,8 @@ hitungan kemenangan; pilih **Replay yang ditonton** untuk melihatnya.
 - `play_*.log` berisi hasil akhir, tiket, siapa yang menghancurkan apa, bangunan, dan chat.
 - **Nama pemain** tampil di samping pihaknya jika log menyebutkan pihak pemain itu, yaitu saat ia menulis
   chat atau keluar sehingga pihaknya gugur. Log tidak memuat daftar pemain, jadi pemain yang tidak pernah
-  chat bisa tidak tercantum.
+  chat bisa tidak tercantum. Nama di laporan yang kamu tambahkan hanya
+  terlihat di perangkatmu.
 - Prajurit yang tumbang lalu hilang dari rekaman dihitung tewas. Yang bangkit lagi dihitung
   diselamatkan. Baris KILLED dari game menghitung keduanya, dan tidak ada di pertandingan
   versus yang kamu ikuti sebagai tamu.
@@ -255,7 +256,7 @@ list and the win count; choose "Replays you watched" to see them.
 - `play_*.log` gives the result, tickets, killers, buildings and chat.
 - **Player names** appear beside their side when the log ties them to it: when they chat, or
   leave and take their side out. The log has no list of players, so someone who never
-  chatted may be missing.
+  chatted may be missing. Names in reports you add are seen only on your device.
 - Someone who is down and then gone from the recording counts as dead. Someone who
   gets up again counts as revived. The game's own KILLED lines count both, and are
   missing from versus games you joined.
