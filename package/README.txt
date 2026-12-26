@@ -18,6 +18,9 @@ Aplikasi otomatis membaca folder "Defilade reports" di desktop.
 Jika laporanmu ada di tempat lain, seret folder itu ke DefiladeViewer.exe.
 Kamu juga bisa menyeret file zip laporan ke halaman di browser.
 
+DI HP
+Buka https://whyfii.github.io/defilade-battle-reports/ di browser HP, lalu tambahkan zip.
+
 BAHASA
 Pilih Indonesia atau English di kiri atas halaman, dekat logo.
 
@@ -52,6 +55,9 @@ YOUR REPORTS
 The viewer reads the "Defilade reports" folder on your desktop by itself.
 If yours are somewhere else, drag that folder onto DefiladeViewer.exe.
 You can also drop report zips onto the page.
+
+ON A PHONE
+Open https://whyfii.github.io/defilade-battle-reports/ in its browser and add a zip.
 
 LANGUAGE
 Pick Indonesia or English at the top left of the page, near the logo.
