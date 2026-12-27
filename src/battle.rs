@@ -20,6 +20,12 @@ pub struct Side {
     /// Known from the log, not the recording.
     #[serde(skip_deserializing)]
     pub players: Vec<String>,
+    /// How many armies fought on it, 3 in a 3v3; 0 when it cannot be told.
+    #[serde(skip_deserializing)]
+    pub armies: usize,
+    /// The player of each army, empty where the log does not tell which was theirs.
+    #[serde(skip_deserializing)]
+    pub seats: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -39,9 +45,39 @@ pub struct Head {
     pub classes: Vec<String>,
     pub hulls: Vec<String>,
     pub sheds: Vec<String>,
+    /// Whose game it was, when the side they were on is not known.
+    #[serde(skip_deserializing)]
+    pub host: Option<String>,
 }
 
+/// Every army starts with this many soldiers.
+const FIRST_MEN: usize = 11;
+
 impl Head {
+    /// Counts the armies of each side from the soldiers in the first moments.
+    pub fn count_armies<'a>(&mut self, lines: impl Iterator<Item = &'a str>) {
+        let mut most = vec![0; self.sides.len()];
+        for snap in lines.filter_map(|l| serde_json::from_str::<Snapshot>(l).ok()).take_while(|s| s.m <= 3.0) {
+            for (side, most) in most.iter_mut().enumerate() {
+                *most = snap.men.iter().filter(|u| u[1] as usize == side).count().max(*most);
+            }
+        }
+        if most.iter().all(|n| *n > 0 && n % FIRST_MEN == 0) {
+            for (side, n) in self.sides.iter_mut().zip(most) {
+                side.armies = n / FIRST_MEN;
+            }
+        }
+    }
+
+    /// The side the host was on, if only one is possible: one with room left, and not
+    /// ours when we hold its first place, which is always the host's.
+    fn side_of_host(&self, m: &log::Match) -> Option<usize> {
+        let ours = m.seat?;
+        let mut open = (0..self.sides.len())
+            .filter(|&i| self.sides[i].players.len() < self.sides[i].armies && ours != (i, 0));
+        open.next().filter(|_| open.next().is_none())
+    }
+
     /// Adds what only the log knows about the sides.
     pub fn learn(&mut self, m: &log::Match) {
         // The log names two sides of one faction apart (REBELS v MILITIA).
@@ -52,6 +88,27 @@ impl Head {
         }
         for (i, side) in self.sides.iter_mut().enumerate() {
             side.players = m.players.iter().filter(|p| p.0 == i).map(|p| p.1.clone()).collect();
+        }
+        if let Some(host) = m.host.as_ref().filter(|h| !m.players.iter().any(|p| p.1 == **h)) {
+            match self.side_of_host(m) {
+                Some(i) => self.sides[i].players.push(host.clone()),
+                None => self.host = Some(host.clone()),
+            }
+        }
+        for (i, side) in self.sides.iter_mut().enumerate() {
+            side.seats = vec![String::new(); side.armies];
+            let host = m.host.iter().filter(|h| side.players.contains(h)).map(|h| (0, h));
+            for (army, name) in m.places.iter().filter(|p| p.0 == i).map(|p| (p.1, &p.2)).chain(host) {
+                if let Some(seat) = side.seats.get_mut(army).filter(|s| s.is_empty()) {
+                    *seat = name.clone();
+                }
+            }
+            // The last one without a seat has the last seat.
+            let mut left = side.players.iter().filter(|p| !side.seats.contains(p));
+            let last = left.next().filter(|_| left.next().is_none() && side.players.len() == side.armies).cloned();
+            if let (Some(name), Some(seat)) = (last, side.seats.iter_mut().find(|s| s.is_empty())) {
+                *seat = name;
+            }
         }
     }
 }
@@ -492,6 +549,33 @@ mod tests {
 
     fn snap(m: f64, men: &str, veh: &str) -> String {
         format!(r#"{{"k":"S","t":{},"m":{m},"men":[{men}],"veh":[{veh}],"str":[[9,1,-1,5,5,100,1]],"pts":[-1],"eco":[[5,6],[7,8]]}}"#, m + 100.0)
+    }
+
+    #[test]
+    fn counts_armies_and_places_the_host() {
+        let men = |side: usize, n: usize| (0..n).map(|i| format!("[{},{side},1,0,0,100,0]", side * 100 + i)).collect::<Vec<_>>();
+        let snaps = [snap(0.0, &men(0, 5).join(","), ""), snap(1.0, &[men(0, 22), men(1, 22)].concat().join(","), "")];
+        let mut head = read_head(HEAD).unwrap();
+        head.count_armies(snaps.iter().map(String::as_str));
+        assert_eq!([head.sides[0].armies, head.sides[1].armies], [2, 2]);
+
+        let known = |seat, players: &[(usize, &str)]| log::Match {
+            seat: Some(seat),
+            host: Some("Ann".into()),
+            players: players.iter().map(|p| (p.0, p.1.to_string())).collect(),
+            ..Default::default()
+        };
+        let mut h = head.clone();
+        h.learn(&known((0, 0), &[(0, "Me")]));
+        assert_eq!((h.sides[1].players.join(","), h.host), ("Ann".into(), None), "ours is the first place");
+        let mut h = head.clone();
+        h.learn(&known((0, 1), &[(0, "Me")]));
+        assert_eq!(h.host.as_deref(), Some("Ann"), "either side is possible");
+        let mut h = head.clone();
+        h.learn(&known((0, 1), &[(0, "Me"), (1, "Bob"), (1, "Eve")]));
+        assert_eq!(h.sides[0].players, ["Me", "Ann"], "the other side is full");
+        assert_eq!(h.sides[0].seats, ["Ann", "Me"], "the host has the first place");
+        assert_eq!(h.sides[1].seats, ["", ""]);
     }
 
     #[test]

@@ -122,10 +122,14 @@ hitungan kemenangan; pilih **Replay yang ditonton** untuk melihatnya.
 - `rec_*.jsonl` mencatat setiap prajurit, kendaraan, dan bangunan kira-kira sekali per detik. Posisi, grafik,
   korban, dan bangkai kendaraan berasal dari sini.
 - `play_*.log` berisi hasil akhir, tiket, siapa yang menghancurkan apa, bangunan, dan chat.
-- **Nama pemain** tampil di samping pihaknya jika log menyebutkan pihak pemain itu, yaitu saat ia menulis
-  chat atau keluar sehingga pihaknya gugur. Log tidak memuat daftar pemain, jadi pemain yang tidak pernah
-  chat bisa tidak tercantum. Nama di laporan yang kamu tambahkan hanya
-  terlihat di perangkatmu.
+- **Nama pemain** tampil di samping pihaknya. Log tidak memuat daftar pemain, jadi nama dikumpulkan dari
+  kursimu sendiri, nama tuan rumah, tamu di pertandingan yang kamu buat, chat, dan pemain yang keluar
+  sehingga pihaknya gugur. Setiap pasukan mulai dengan 11 prajurit, sehingga ukuran pertandingan seperti
+  3v3 bisa dihitung; pemain yang namanya tidak ada di laporan ditulis "+1 tanpa nama". Tuan rumah yang
+  pihaknya tidak pasti disebut terpisah. Nama di laporan yang kamu tambahkan hanya terlihat di perangkatmu.
+- **Warna per pemain** (di bawah peta, untuk 2v2 ke atas) memberi tiap pemain warna sendiri. Laporan tidak
+  mencatat pemilik unit maupun warna yang dipakai di game, jadi pemilik diperkirakan dari markas tempat unit
+  muncul: 92% benar pada 251 unit yang dicocokkan dengan pilihan pemain di 13 pertandingan. Warnanya bisa diganti.
 - Prajurit yang tumbang lalu hilang dari rekaman dihitung tewas. Yang bangkit lagi dihitung
   diselamatkan. Baris KILLED dari game menghitung keduanya, dan tidak ada di pertandingan
   versus yang kamu ikuti sebagai tamu.
@@ -277,9 +281,15 @@ list and the win count; choose "Replays you watched" to see them.
 - `rec_*.jsonl` has every soldier, vehicle and building about once a second. Positions,
   charts, deaths and wrecks come from here.
 - `play_*.log` gives the result, tickets, killers, buildings and chat.
-- **Player names** appear beside their side when the log ties them to it: when they chat, or
-  leave and take their side out. The log has no list of players, so someone who never
-  chatted may be missing. Names in reports you add are seen only on your device.
+- **Player names** appear beside their side. The log has no list of players, so they are put
+  together from your own seat, the host's name, the guests of a match you hosted, chat, and
+  players who leave and take their side out. Every army starts with 11 soldiers, which gives
+  the size of the match, such as 3v3; a player whose name is nowhere in the report is shown
+  as "+1 unnamed". A host whose side is not certain is named apart. Names in reports you add
+  are seen only on your device.
+- **Colour by player** (under the map, for 2v2 and up) gives every player a colour. The report records
+  neither who owns a unit nor the colours used in the game, so owners are estimated from the base a unit
+  appears at: 92% right on 251 units checked against a player's own selections in 13 matches. Colours can be changed.
 - Someone who is down and then gone from the recording counts as dead. Someone who
   gets up again counts as revived. The game's own KILLED lines count both, and are
   missing from versus games you joined.

@@ -55,6 +55,15 @@ pub struct Match {
     pub kind: String,
     /// (side, name) of each player the log ties to a side.
     pub players: Vec<(usize, String)>,
+    /// (side, army, name) where the log also tells which of the side's armies was theirs.
+    pub places: Vec<(usize, usize, String)>,
+    /// Whose game it was, when the log names them without a side.
+    pub host: Option<String>,
+    /// The side this computer's player was on, and their place in it, counted from 0.
+    pub seat: Option<(usize, usize)>,
+    pub seed: Option<i64>,
+    /// When it began, by the computer's clock.
+    pub began: Option<chrono::NaiveDateTime>,
     /// The connection has ended, so what follows is not said in this match.
     pub closed: bool,
     pub outcome: Option<Outcome>,
@@ -84,20 +93,70 @@ static HEIGHTS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"heights (-?[\d.]
 static SAID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:\(\w+\) )?side (\d+)\s+(.+?):(?: |$)").unwrap());
 static GONE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(.+?) is out: (.+) left the match$").unwrap());
 
-/// The log has no list of players. It gives a name with its side only when that
-/// player chats, or leaves and takes the side out of the match. The online examples
-/// have no chat, so there a PLAYER line of our own stands in for it.
+static HOST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^Loading (.+)'s map \.\.\.$").unwrap());
+static SEAT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"seat team (\d+) force (\d+)").unwrap());
+static LEFT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^session closed: (.+) left the match\.$").unwrap());
+static GUEST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\[net\] peer \d+ .*seat ([we])(\d+)\)").unwrap());
+/// Our own line: "side 1  NAME:", or "side 1 army 0  NAME:"
+static PLAYER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^side (\d+)(?: army (\d+))?  (.+):$").unwrap());
+static HELLO: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\[net\] hello from (.+) \(v[^)]*\)$").unwrap());
+
+/// What the game says about a match while joining it, before the match's own first line.
+#[derive(Default)]
+struct Door {
+    host: Option<String>,
+    seat: Option<(usize, usize)>,
+    /// Reached by address, not through Steam.
+    local: bool,
+    lobby: bool,
+}
+
+impl Door {
+    fn read(&mut self, tag: &str, body: &str) {
+        if let Some(c) = HOST.captures(body).filter(|_| tag == "NET") {
+            self.host = Some(c[1].to_string()).filter(|h| h != "PLAYER"); // the game's own stand-in
+        } else if let Some(to) = body.strip_prefix("[net] joining ") {
+            self.local = !to.starts_with("steam:");
+        } else if body.starts_with("[net] START from the lobby") {
+            self.lobby = true;
+        } else if body.starts_with("[net] building the host's match") {
+            self.seat = SEAT.captures(body).and_then(|c| Some((c[1].parse().ok()?, c[2].parse().ok()?)));
+        }
+    }
+    /// A battle alone runs as a server of its own, joined under the computer's name, so
+    /// host and guest are one. A friend's game reached by address begins the same way.
+    fn alone(&self, kind: &str) -> bool {
+        self.local && !self.lobby && kind.starts_with("joined CO-OP")
+    }
+}
+
+/// The log has no list of players. It gives a name with its side when that player
+/// chats, leaves and takes the side out of the match, or joins a match hosted here.
+/// The online examples have no chat, so there a PLAYER line of our own stands in for it.
 fn meet(m: &mut Match, tag: &str, body: &str) {
     let found = match tag {
         "CHAT" if !m.closed => SAID.captures(body).and_then(|c| Some((c[1].parse().ok()?, c[2].to_string()))),
-        "PLAYER" => SAID.captures(body).and_then(|c| Some((c[1].parse().ok()?, c[2].to_string()))),
         "RTS" => GONE
             .captures(body)
             .and_then(|c| Some((m.side_names.iter().position(|s| *s == c[1])?, c[2].to_string()))),
         _ => None,
     };
-    if let Some(p) = found.filter(|p| !m.players.contains(p)) {
-        m.players.push(p);
+    if let Some((side, name)) = found {
+        m.meet(side, name);
+    }
+}
+
+impl Match {
+    pub fn meet(&mut self, side: usize, name: String) {
+        if !self.players.iter().any(|p| p.0 == side && p.1 == name) {
+            self.players.push((side, name));
+        }
+    }
+    pub fn place(&mut self, side: usize, army: usize, name: String) {
+        if !self.places.iter().any(|p| (p.0, p.1) == (side, army)) {
+            self.places.push((side, army, name.clone()));
+        }
+        self.meet(side, name);
     }
 }
 
@@ -155,12 +214,37 @@ pub fn parse(text: &str) -> Vec<Match> {
     let mut out: Vec<Match> = Vec::new();
     let mut watching = false;
     let mut land = Land::default();
+    let mut door = Door::default();
+    let mut guest = None;
+    let mut unsure: Option<String> = None; // the host of a match that may be a battle alone
+    let mut launched = None;
+    let mut me = None; // the name this computer's player goes by
+    let mut together: Vec<usize> = Vec::new(); // the matches with other players in them
     for raw in text.lines() {
+        if let Some(when) = raw.strip_prefix("started ").filter(|_| launched.is_none()) {
+            launched = chrono::NaiveDateTime::parse_from_str(when.trim(), "%Y-%m-%d %H:%M:%S").ok();
+        }
         let Some((t, tag, body)) = split_line(raw) else { continue };
         if tag == "MATCH" && body.starts_with("start") {
-            out.push(Match { watched: watching, land: std::mem::take(&mut land), ..start(body) });
+            let mut m = Match { watched: watching, land: std::mem::take(&mut land), ..start(body) };
+            m.began = launched.map(|l| l + chrono::Duration::seconds(t as i64));
+            let door = std::mem::take(&mut door);
+            guest = None;
+            unsure = None;
+            if m.seat.is_some() && !watching && (m.kind.contains("VERSUS") || m.kind.contains("CO-OP")) {
+                m.seat = door.seat.or(m.seat);
+                if door.alone(&m.kind) {
+                    unsure = door.host;
+                    m.kind.clear();
+                } else {
+                    m.host = door.host;
+                    together.push(out.len());
+                }
+            }
+            out.push(m);
             continue;
         }
+        door.read(tag, body);
         if tag == "PRINT" {
             if body.starts_with("[replay] from the menu") {
                 watching = true;
@@ -171,11 +255,19 @@ pub fn parse(text: &str) -> Vec<Match> {
                 if let (Some(m), Some(c)) = (out.last_mut(), HEIGHTS.captures(body)) {
                     m.land.heights = m.land.heights.or(c[1].parse().ok().zip(c[2].parse().ok()));
                 }
+            } else if let Some(c) = GUEST.captures(body) {
+                // The west side comes first, and seats count from 1.
+                guest = c[2].parse::<usize>().ok().map(|n| (usize::from(&c[1] == "e"), n.saturating_sub(1)));
+            } else if let Some(c) = HELLO.captures(body) {
+                if let (Some(m), Some((side, army))) = (out.last_mut().filter(|m| !m.closed), guest.take()) {
+                    m.place(side, army, c[1].to_string());
+                }
             } else {
                 survey(&mut land, body);
             }
             continue;
         }
+        let at = out.len().wrapping_sub(1);
         let Some(m) = out.last_mut() else { continue };
         match tag {
             "LOG" => {
@@ -189,8 +281,35 @@ pub fn parse(text: &str) -> Vec<Match> {
                 }
             }
             "STATE" => state(m, t, body),
-            "NET" if body.starts_with("session closed") => m.closed = true,
-            "PLAYER" => meet(m, tag, body),
+            "NET" if body.starts_with("session closed") => {
+                m.closed = true;
+                if let (Some(host), Some(c)) = (unsure.take(), LEFT.captures(body)) {
+                    if host != c[1] {
+                        m.host = Some(host);
+                        m.kind = "joined CO-OP".into();
+                        together.push(at);
+                    }
+                }
+                if let Some(c) = LEFT.captures(body).filter(|_| together.contains(&at)) {
+                    let other = m.players.iter().any(|p| p.1 == c[1] && m.seat.is_some_and(|s| s.0 != p.0));
+                    me = Some(c[1].to_string()).filter(|n| !other && n != "The host" && n != "PLAYER").or(me);
+                }
+            }
+            "PLAYER" => match body.strip_prefix("host  ") {
+                Some(name) => {
+                    m.host = Some(name.trim_end_matches(':').to_string());
+                    m.seat = None; // looked into already: the side is not certain
+                }
+                None => {
+                    if let Some(c) = PLAYER.captures(body) {
+                        let (side, name) = (c[1].parse().unwrap_or(0), c[3].to_string());
+                        match c.get(2).and_then(|a| a.as_str().parse().ok()) {
+                            Some(army) => m.place(side, army, name),
+                            None => m.meet(side, name),
+                        }
+                    }
+                }
+            },
             _ if KEEP.contains(&tag) => {
                 if let Some(c) = OVER.captures(body).filter(|_| tag == "MATCH") {
                     m.outcome = Some(Outcome {
@@ -205,6 +324,12 @@ pub fn parse(text: &str) -> Vec<Match> {
             _ => {}
         }
     }
+    for i in together {
+        let m = &mut out[i];
+        if let (Some(name), Some((side, army))) = (&me, m.seat) {
+            m.place(side, army, name.clone());
+        }
+    }
     out
 }
 
@@ -214,13 +339,16 @@ fn start(body: &str) -> Match {
     for p in &parts {
         if p.contains(" v ") {
             // "REBELS v MILITIA (REBELS) (you)": the bracket is the faction or "you".
+            m.seat = p.split(" v ").position(|s| s.ends_with("(you)")).map(|side| (side, 0));
             m.side_names = p
                 .split(" v ")
                 .map(|s| s.split(" (").next().unwrap_or(s).trim().to_string())
                 .collect();
         } else if let Some(r) = p.strip_prefix("rules ") {
             m.rules = r.into();
-        } else if p.contains("single player") || p.contains("VERSUS") || p.contains("host") {
+        } else if let Some(s) = p.strip_prefix("seed ") {
+            m.seed = s.parse().ok();
+        } else if p.contains("single player") || p.contains("VERSUS") || p.contains("CO-OP") || p.contains("host") {
             m.kind = p.to_string();
         }
     }
@@ -283,12 +411,51 @@ mod tests {
 0:00:04.0  CHAT     (team) side 1  Two Words: side 0  Fake: hi
 0:00:05.0  CHAT     (team) side 1  Ann: again
 0:00:06.0  RTS      BLUE is out: Bob left the match
-0:00:06.0  PLAYER   side 0  Eve: 
+0:00:06.0  PLAYER   side 0  Eve:
+0:00:06.0  PLAYER   side 0 army 2  Kim:
 0:00:07.0  NET      session closed: Bob left the match.
 0:00:08.0  CHAT     side 0  Late: next lobby
 ";
-        let want = [(1, "Ann".to_string()), (1, "Two Words".to_string()), (0, "Bob".to_string()), (0, "Eve".to_string())];
-        assert_eq!(parse(log)[0].players, want);
+        let want = [(1, "Ann".to_string()), (1, "Two Words".to_string()), (0, "Bob".to_string()), (0, "Eve".to_string()), (0, "Kim".to_string())];
+        let m = &parse(log)[0];
+        assert_eq!(m.players, want);
+        assert_eq!(m.places, [(0, 2, "Kim".to_string())]);
+    }
+
+    #[test]
+    fn names_the_quiet_players() {
+        let log = "\
+started   2026-12-25 22:00:00
+0:00:01.0  PRINT    [net] joining x.x.x.x:24850
+0:00:01.1  NET      Loading MYPC's map ...
+0:00:02.0  MATCH    start  RTS  |  BLUE (you) v RED  |  seed 5  |  joined CO-OP
+0:00:03.0  NET      session closed: MYPC left the match.
+0:00:04.0  PRINT    [net] joining x.x.x.x:24850
+0:00:04.1  NET      Loading Kim's map ...
+0:00:05.0  MATCH    start  RTS  |  BLUE (you) v RED  |  seed 6  |  joined CO-OP
+0:00:06.0  NET      session closed: Me left the match.
+0:01:01.0  PRINT    [net] joining steam:1
+0:01:01.1  NET      Loading Ann's map ...
+0:01:01.2  PRINT    [net] building the host's match: mode 4, seed 7, seat team 1 force 2
+0:01:02.0  MATCH    start  RTS  |  BLUE v RED (you)  |  seed 7  |  joined VERSUS
+0:01:03.0  NET      session closed: The host left the match.
+0:02:02.0  MATCH    start  RTS  |  BLUE (you) v RED  |  seed 8  |  hosting VERSUS
+0:02:03.0  PRINT    [net] peer 11 connected over Steam (1, seat w2)
+0:02:03.1  PRINT    [net] hello from Two Words (v0.1.2  build 1 Dec 10:47)
+0:02:03.2  PRINT    [net] peer 12 is Steam 2 through its battle's window (seat e1)
+0:02:03.3  PRINT    [net] hello from Bob (v0.1.2  build 1 Dec 10:47)
+0:02:04.0  NET      session closed: Me left the match.
+";
+        let own = |side: usize, name: &str| (side, name.to_string());
+        let mut ms = parse(log);
+        let friend = ms.remove(1);
+        assert_eq!((ms[0].players.len(), ms[0].host.as_ref()), (0, None), "a battle alone");
+        assert_eq!((friend.players, friend.host.as_deref()), (vec![own(0, "Me")], Some("Kim")));
+        assert_eq!(ms[1].players, [own(1, "Me")]);
+        assert_eq!((ms[1].host.as_deref(), ms[1].seat, ms[1].seed), (Some("Ann"), Some((1, 2)), Some(7)));
+        assert_eq!(ms[1].began.unwrap().to_string(), "2026-12-25 22:01:02");
+        assert_eq!(ms[2].players, [own(0, "Two Words"), own(1, "Bob"), own(0, "Me")]);
+        assert_eq!(ms[2].places.iter().map(|p| (p.0, p.1)).collect::<Vec<_>>(), [(0, 1), (1, 0), (0, 0)]);
     }
 
     #[test]

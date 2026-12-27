@@ -50,11 +50,15 @@ impl Source {
         Ok(String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()))
     }
 
-    fn first_line(&self, entry: &str) -> Result<String> {
+    /// The heading of a recording, and what it shows of the first seconds.
+    fn first_lines(&self, entry: &str) -> Result<(String, Vec<String>)> {
         let mut zip = self.open()?;
-        let mut line = String::new();
-        BufReader::new(zip.by_name(entry)?.take(1 << 20)).read_line(&mut line)?;
-        Ok(line)
+        let mut file = BufReader::new(zip.by_name(entry)?.take(4 << 20));
+        let mut head = String::new();
+        file.read_line(&mut head)?;
+        let clock = |l: &str| l.split_once("\"m\":")?.1.split([',', '}']).next()?.parse::<f64>().ok();
+        let rest = file.lines().map_while(Result::ok).take(400).take_while(|l| clock(l).is_none_or(|m| m <= 3.0));
+        Ok((head, rest.collect()))
     }
 }
 
@@ -170,6 +174,7 @@ impl Library {
         let (logs, recordings): (Vec<_>, Vec<_>) = best.into_iter().partition(|(n, _)| n.ends_with(".log"));
         // Which log tells of which recording, and how that match went.
         let mut told: HashMap<String, (log::Match, Copy)> = HashMap::new();
+        let mut hosted: Vec<log::Match> = Vec::new();
         for (copy, matches) in parallel(&logs, |(_, c)| {
             let found = c.source.text(&c.entry).map(|t| log::parse(&t)).unwrap_or_default();
             // The lines are read again when a battle is opened.
@@ -177,6 +182,11 @@ impl Library {
             (c.clone(), brief.collect::<Vec<_>>())
         }) {
             for m in matches {
+                // A match hosted here may run in a process of its own, whose log is the one
+                // that names the guests.
+                if m.kind.starts_with("hosting") && !m.players.is_empty() {
+                    hosted.push(m.clone());
+                }
                 if let Some(rec) = m.record.clone() {
                     told.insert(rec, (m, copy.clone()));
                 }
@@ -185,7 +195,11 @@ impl Library {
 
         let replays = self.replays.as_deref().map(replay::list).unwrap_or_default();
         for (file, copy, head) in parallel(&recordings, |(n, c)| {
-            let head = c.source.first_line(&c.entry).and_then(|l| battle::read_head(&l));
+            let head = c.source.first_lines(&c.entry).and_then(|(first, rest)| {
+                let mut head = battle::read_head(&first)?;
+                head.count_armies(rest.iter().map(String::as_str));
+                Ok(head)
+            });
             (n.clone(), c.clone(), head)
         }) {
             let mut head = match head {
@@ -195,8 +209,14 @@ impl Library {
                     continue;
                 }
             };
-            let (m, log) = told.remove(&file).unzip();
-            if let Some(m) = &m {
+            let (mut m, log) = told.remove(&file).unzip();
+            if let Some(m) = &mut m {
+                for h in &hosted {
+                    if same_match(h, m) {
+                        h.places.iter().for_each(|(side, army, name)| m.place(*side, *army, name.clone()));
+                        h.players.iter().for_each(|(side, name)| m.meet(*side, name.clone()));
+                    }
+                }
                 head.learn(m);
             }
             let id = file.trim_start_matches("rec_").trim_end_matches(".jsonl").to_string();
@@ -231,12 +251,20 @@ impl Item {
             .and_then(|c| c.source.text(&c.entry).ok())
             .and_then(|t| log::parse(&t).into_iter().rfind(|m| m.record.as_deref() == Some(&file)));
         let mut b = battle::build(&text, matched.as_ref())?;
+        b.head = self.head.clone(); // which knows more of the players
         // A battle is worth showing even when its replay cannot be read.
         b.replay = self.replay.as_ref().and_then(|r| {
             replay::link(r, &b.clock).inspect_err(|e| eprintln!("{}: {e:#}", r.path.display())).ok()
         });
         Ok(b)
     }
+}
+
+/// Two accounts of one match, by the window and by the battle's own process, which
+/// starts its clock up to a few minutes apart.
+fn same_match(a: &log::Match, b: &log::Match) -> bool {
+    let near = a.began.zip(b.began).is_some_and(|(a, b)| (a - b).num_seconds().abs() < 300);
+    near && !b.watched && a.seed.is_some() && a.seed == b.seed && a.side_names == b.side_names
 }
 
 /// The game names a replay when the match is asked for, up to a minute or so before

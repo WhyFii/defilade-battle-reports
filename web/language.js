@@ -54,6 +54,10 @@ const ID = {
   Share: "Bagikan", "Copy this link:": "Salin tautan ini:", "Link copied. It opens this battle at {0}.": "Tautan disalin. Pertempuran ini akan terbuka di {0}.",
   "This report is only on your device, so a link would not open it for others. Send them the zip file, or use Record video.": "Laporan ini hanya ada di perangkatmu, jadi tautannya tidak bisa dibuka orang lain. Kirim file zip-nya, atau pakai Rekam video.",
   // chart and score
+  "Colour by player": "Warna per pemain", "Army {0}": "Pasukan {0}", "Change the colour": "Ganti warna", "Player colours": "Warna pemain",
+  "Estimated, about 9 in 10 units right. Press a colour to change it.": "Perkiraan, sekitar 9 dari 10 unit benar. Tekan warna untuk menggantinya.",
+  "A number means the report does not say whose army it was.": "Yang bernomor: laporan tidak mencatat siapa pemainnya.",
+  "+{0} unnamed": "+{0} tanpa nama", "host: {0}": "tuan rumah: {0}",
   Tickets: "Tiket", Deaths: "Tewas", Supply: "Suplai", Manpower: "Personel", "Points held": "Titik dikuasai", " (you)": " (kamu)", none: "tidak ada", "The report has no tickets for this battle.": "Laporan tidak mencatat tiket untuk pertempuran ini.",
   // panels
   Events: "Kejadian", Losses: "Korban", Map: "Peta", Key: "Simbol", Points: "Titik", Built: "Dibangun", "Bases lost": "Markas hilang", Wrecks: "Kendaraan hancur", Strikes: "Serangan udara", "Units made": "Unit dibuat", "Supply drops": "Pasokan udara", Chat: "Chat",

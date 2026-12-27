@@ -5,6 +5,7 @@ const el = (tag, props = {}, ...kids) => {
   e.append(...kids);
   return e;
 };
+const remembers = (key) => { try { return localStorage.getItem(key) !== null; } catch { return false; } };
 const INK = "#23281f", SOFT = "#5d6455", PAPER = "#fbfaf5";
 const COLORS = { BLUE: "#1f5fbf", RED: "#a81f1a", REBELS: "#c98a00", MILITIA: "#2f9c86" };
 const GROUND = { GRASSLAND: "#dde3cc", WINTER: "#e7ecef", "DESERT RUINS": "#ecdfc3" };
@@ -89,13 +90,21 @@ function showLibrary(data) {
   listBattles();
 }
 
+/** "3v3" for a match between players. */
+const sizeOf = (b) => /VERSUS|CO-OP/.test(b.kind) && b.head.sides.every((s) => s.armies) ? b.head.sides.map((s) => s.armies).join("v") : "";
+/** Says how many players of a side the report does not name. Only sure where every army had a player. */
+function unnamed(b, side) {
+  const n = /VERSUS/.test(b.kind) ? side.armies - side.players.length : 0;
+  return n > 0 ? [T("+{0} unnamed", n)] : [];
+}
+
 function listBattles() {
   const words = $("search").value.toLowerCase().split(/\s+/).filter(Boolean), want = $("result").value;
   const out = [];
   let day = "", examples = false;
   for (const b of library) {
     const h = b.head, names = h.sides.map((s) => s.name);
-    const text = [h.started, h.style, nice(h.style), h.mode, b.kind, tellKind(b.kind), ...names, ...names.map(nice), ...h.sides.flatMap((s) => [s.general, ...s.players])].join(" ").toLowerCase();
+    const text = [h.started, h.style, nice(h.style), h.mode, b.kind, tellKind(b.kind), ...names, ...names.map(nice), ...h.sides.flatMap((s) => [s.general, ...s.players]), h.host, sizeOf(b)].join(" ").toLowerCase();
     const fits = want === "watched" ? b.watched : !b.watched && (!want || (want === "replay" ? b.has_replay : resultOf(b) === want));
     if (!fits || !words.every((w) => text.includes(w))) continue;
     const [date, clock] = h.started.split(" ");
@@ -105,10 +114,11 @@ function listBattles() {
       out.push(el("h3", { textContent: new Date(date + "T12:00").toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "long" }) }));
     }
     const sides = el("span");
-    h.sides.forEach((s, i) => sides.append(i ? T(" v ") : "", chip(s), nice(s.name), ...(s.players.length ? [" ", el("bdi", { className: "soft", textContent: `(${s.players.join(", ")})` })] : [])));
+    h.sides.forEach((s, i) => sides.append(i ? T(" v ") : "", chip(s), nice(s.name), ...(s.players.length ? [" ", el("bdi", { className: "soft", textContent: `(${[...s.players, ...unnamed(b, s)].join(", ")})` })] : [])));
+    if (h.host) sides.append(" ", el("bdi", { className: "soft", textContent: `(${T("host: {0}", h.host)})` }));
     const row = el("button", { type: "button", className: "battle", onclick: () => { location.hash = b.id; goTo("main"); } },
       el("div", {}, sides, el("span", { textContent: resultText[resultOf(b)] })),
-      el("div", { className: "soft" }, `${clock?.slice(0, 5) ?? ""}  ${nice(h.style)}`, el("span", { textContent: b.duration ? time(b.duration) : "" })));
+      el("div", { className: "soft" }, [`${clock?.slice(0, 5) ?? ""}  ${nice(h.style)}`, sizeOf(b)].filter(Boolean).join("  "), el("span", { textContent: b.duration ? time(b.duration) : "" })));
     row.dataset.id = b.id;
     row.setAttribute("aria-current", b.id === B?.id);
     out.push(row);
@@ -153,7 +163,6 @@ function decode(buf) {
 
 let opening = 0;
 let fresh = false; // opened and not touched yet, so the big Play button shows
-const remembers = (key) => { try { return localStorage.getItem(key) !== null; } catch { return false; } };
 const remember = (key) => { try { localStorage.setItem(key, "1"); } catch { /* asked again next time */ } };
 async function openBattle(id, at) {
   const ticket = ++opening;
@@ -181,7 +190,7 @@ async function openBattle(id, at) {
   const h = B.head, o = B.outcome, km = decimal(h.half * 2 / 1000);
   document.title = `${h.sides.map((s) => nice(s.name)).join(T(" v "))}, ${h.started}`;
   $("title").firstElementChild.textContent = o ? T("{0} won: {1}", nice(o.winner), tellReason(o.reason)) : T("No result in the report");
-  $("title").querySelector("p").textContent = [h.started.slice(0, 16), `${nice(h.style)}, ${T("{0} km across", km)}`, nice(B.rules), tellKind(B.kind), time(B.duration), h.build.split(" ")[0]].filter(Boolean).join("  ·  ");
+  $("title").querySelector("p").textContent = [h.started.slice(0, 16), `${nice(h.style)}, ${T("{0} km across", km)}`, nice(B.rules), sizeOf(B), tellKind(B.kind), B.head.host && T("host: {0}", B.head.host), time(B.duration), h.build.split(" ")[0]].filter(Boolean).join("  ·  ");
   for (const b of document.querySelectorAll(".battle")) b.setAttribute("aria-current", b.dataset.id === id);
   // Scrolls the list alone; scrollIntoView would also move the page in a narrow window.
   const list = $("battles"), row = list.querySelector("[aria-current=true]");
@@ -190,7 +199,7 @@ async function openBattle(id, at) {
     if (r.top < l.top || r.bottom > l.bottom) list.scrollTop += r.top - l.top - l.height / 3;
   }
   $("replay").hidden = !B.replay; $("clipnote").textContent = B.replay ? T("Recorded in {0}. A newer game may refuse it.", B.replay.build.split(" ")[0]) : "";
-  fit(); buildLayers(); buildTabs(); buildScore(); buildPanel(); seek(now);
+  buildArmies(); fit(); buildLayers(); buildTabs(); buildScore(); buildPanel(); seek(now);
 }
 
 function seek(t) {
@@ -228,6 +237,50 @@ function buildLayers() {
     const box = el("input", { type: "checkbox", checked: on[key], onchange: () => { on[key] = box.checked; dirty = true; } });
     return el("label", {}, box, " " + T(text));
   }), el("label", { className: "choice" }, T("Symbols "), pick));
+}
+/** A colour for every player, in matches where a side has more than one. */
+let byPlayer = remembers("byplayer");
+const manyArmies = () => B.head.sides.every((s) => s.armies) && B.head.sides.some((s) => s.armies > 1);
+const playersShown = () => byPlayer && manyArmies();
+const armyOf = (u) => { const a = (B.owners ||= Armies.owners(B))[u.id]; return a < B.head.sides[u.side]?.armies ? a : -1; };
+const paint = (u) => {
+  const army = playersShown() ? armyOf(u) : -1;
+  return army < 0 ? colorOf(B.head.sides[u.side]) : armyColors()[u.side][army];
+};
+function armyColors() {
+  if (B.colors) return B.colors;
+  B.colors = Armies.colors(B.head.sides);
+  try { // the ones picked by hand
+    const own = JSON.parse(localStorage.getItem(`colors:${B.id}`) || "[]");
+    for (const [side, army, color] of own) if (B.colors[side]?.[army] && /^#[0-9a-f]{6}$/.test(color)) B.colors[side][army] = color;
+  } catch { /* the usual ones, then */ }
+  return B.colors;
+}
+function pickColor(side, army, color) {
+  armyColors()[side][army] = color; dirty = true;
+  try { localStorage.setItem(`colors:${B.id}`, JSON.stringify(B.colors.flatMap((s, i) => s.map((c, k) => [i, k, c])))); } catch { /* lasts until the page closes */ }
+}
+const armyName = (side, army) => B.head.sides[side].seats[army] || T("Army {0}", army + 1);
+/** The strip under the map: the switch, and while it is on, who has which colour. */
+function buildArmies() {
+  $("armies").hidden = !manyArmies();
+  if (!manyArmies()) return;
+  const box = el("input", { type: "checkbox", checked: byPlayer, onchange: () => {
+    byPlayer = box.checked; dirty = true;
+    try { if (byPlayer) localStorage.setItem("byplayer", "1"); else localStorage.removeItem("byplayer"); } catch { /* lasts until the page closes */ }
+    buildArmies();
+  } });
+  const parts = [el("label", {}, box, T("Colour by player"))];
+  if (byPlayer) {
+    B.head.sides.forEach((s, i) => parts.push(el("span", { className: "side soft", textContent: nice(s.name) }), ...armyColors()[i].map((color, k) => {
+      const swatch = el("input", { type: "color", value: color, oninput: () => pickColor(i, k, swatch.value) });
+      return el("label", { title: T("Change the colour") }, swatch, el("bdi", { textContent: armyName(i, k) }));
+    })));
+    const nameless = B.head.sides.some((s) => s.seats.includes(""));
+    parts.push(el("span", { className: "soft note", textContent: T("Estimated, about 9 in 10 units right. Press a colour to change it.") + (nameless ? " " + T("A number means the report does not say whose army it was.") : "") }));
+  }
+  $("armies").replaceChildren(...parts);
+  if (view.whole) fit(); // the strip takes room from the map
 }
 let symbols = "nato";
 try { if (localStorage.getItem("symbols") === "russian") symbols = "russian"; } catch { /* storage is off: NATO each time */ }
@@ -420,7 +473,7 @@ function drawDeep(w, h, d, followed) {
     u.body = bodyOf(u);
     // A building still going up stands at part of its size.
     const scale = u.cls === BUILDING && !u.flag ? u.body.scale * 0.6 : u.body.scale;
-    things.push({ ...u.body, x: u.x, z: u.z, scale, heading: u.cls === BUILDING ? 0 : headingOf(u), color: colorOf(head.sides[u.side]), lost: u.cls === VEHICLE && u.flag === DOWN });
+    things.push({ ...u.body, x: u.x, z: u.z, scale, heading: u.cls === BUILDING ? 0 : headingOf(u), color: paint(u), lost: u.cls === VEHICLE && u.flag === DOWN });
   }
   const owners = B.series.points[Math.max(0, lastAt(B.series.m, now))] || [];
   head.points.forEach(([, x, z], p) => things.push({ model: "flag", x, y: 0, z, heading: 0, scale: flagScale(), color: head.sides[owners[p]] ? colorOf(head.sides[owners[p]]) : "#9a9c8f" }));
@@ -465,7 +518,7 @@ const nameCase = (s) => s.split(" ").map(plain).join(" ");
 /** Hostile means not on the team of the player the report belongs to. */
 const isFoe = (side) => side?.team !== B.head.sides[B.head.player]?.team;
 const signOf = (name) => SIGN_OF[name] || "unknown";
-const look = (u) => { const side = B.head.sides[u.side]; return { foe: isFoe(side), color: colorOf(side) }; };
+const look = (u) => ({ foe: isFoe(B.head.sides[u.side]), color: paint(u) });
 /** Far out, whole symbols would hide each other, so the small and many shrink to their frame. */
 function speck(x, y, r, { foe, color }) {
   ctx.beginPath();
@@ -485,7 +538,7 @@ function drawMan(u) {
   const far = view.s < 2.5;
   if (view.deep && (far || u.flag === DOWN)) return; // the model says it
   const [x, y] = signPlace(u, 7 + view.s), r = 1.8 + Math.min(2.5, view.s) * 0.7;
-  if (u.flag === DOWN) { ctx.lineWidth = 1.2; return cross(x, y, far ? 2.5 : 5, colorOf(B.head.sides[u.side])); }
+  if (u.flag === DOWN) { ctx.lineWidth = 1.2; return cross(x, y, far ? 2.5 : 5, paint(u)); }
   if (far) return speck(x, y, r, look(u));
   const h = Math.min(18, 7 + view.s * 1.4);
   drawMark(ctx, x, y, h, markOf(nameOf(u)), look(u));
@@ -542,7 +595,8 @@ function drawMinds() {
 }
 
 function describe(u) {
-  const side = nice(B.head.sides[u.side]?.name), n = nameOf(u);
+  const army = playersShown() ? armyOf(u) : -1, n = nameOf(u);
+  const side = nice(B.head.sides[u.side]?.name) + (army < 0 ? "" : ` (${armyName(u.side, army)})`);
   const state = u.flag === DOWN && u.cls !== BUILDING ? T(u.cls === MAN ? "Down" : "Wrecked") : u.cls === BUILDING && !u.flag ? T("Being built") : T("{0}% health", u.hp);
   if (language === "id") return `${unitName(n)} ${side}\n${state}`;
   return `${side} ${u.cls === VEHICLE ? n : n.toLowerCase()}\n${state}`;
@@ -788,8 +842,9 @@ $("share").onclick = async () => {
 const SCORE = [["Tickets", "tickets"], ["Points held", null], ["Soldiers", "men"], ["Vehicles", "hulls"], ["Deaths", "dead"], ["Supply", "supply"], ["Manpower", "manpower"]];
 let cells = [];
 function buildScore() {
-  const head = el("tr", {}, el("th"), ...B.head.sides.map((s, i) => el("th", { className: "num" }, chip(s), nice(s.name) + (i === B.head.player && s.human ? T(" (you)") : ""), ...s.players.map((p) => el("bdi", { className: "player", textContent: p })))));
+  const head = el("tr", {}, el("th"), ...B.head.sides.map((s, i) => el("th", { className: "num" }, chip(s), nice(s.name) + (i === B.head.player && s.human ? T(" (you)") : ""), ...[...s.players, ...unnamed(B, s)].map((p) => el("bdi", { className: "player", textContent: p })))));
   cells = SCORE.map(() => B.head.sides.map(() => el("td", { className: "num" })));
+  $("score").classList.toggle("three", B.head.sides.length > 2);
   $("score").replaceChildren(el("thead", {}, head), el("tbody", {}, ...SCORE.map(([t], r) => el("tr", {}, el("th", { textContent: T(t) }), ...cells[r]))));
 }
 function drawScore() {
